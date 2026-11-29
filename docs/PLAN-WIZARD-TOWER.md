@@ -153,6 +153,86 @@ chunk's screenshots.
 **Out of scope.** Java code, lang files, sounds, the README and the changelog (chunk T2). The
 Observatory and Photo Booth tools.
 
+## Chunk T1b - The Wizard's Tower: the beauty pass
+
+Builder: Opus (voxel geometry of five levels that must keep passing the float, attachment, walk and
+box gates while every shape changes: tricky algorithms). Rigor normal. Visible.
+
+**Why.** The owner, after the first pass was ordered (30 Nov 2026): "Pa naj bo zelo lepo in kul
+narejeno" - it has to be very beautiful and cool. The first pass (chunk T1) is correct and passes
+every gate, but it is plain: all grey, a small slim tower lost in its box, five levels that look
+almost the same, a roof that is a stepped pyramid, a circle that reads as a checkered pad with white
+tiles. This chunk redesigns the look inside the same contract. It is an art pass: the gates, the
+tags and the file names of T1 stay.
+
+**Art direction (binding where it says must).**
+
+- *One signature colour.* The roof must be teal: warped planks with their stairs and slabs (a colony
+  can farm them), from level 1 on, with a dark timber eave. Grey stone, dark timber, the teal hat and
+  warm lantern light are the tower's colours. The star circle is night blue and brass on black. Purple
+  stays an accent (the amethyst at the tip, a few clusters). No level may read as "a grey tower".
+- *A witch-hat roof, not a pyramid.* Steep and slender, with a wide flared eave that overhangs the
+  wall by one or two blocks (stairs and slabs at the edge, upside-down stairs under it), a concave
+  profile (wide at the eave, quickly narrowing, then a long thin point), a finial (amethyst, a
+  lightning rod). From level 3 dormers or a second small hat on a turret; the tip may lean a block
+  off-centre, the way a wizard's hat does.
+- *A tower with a body.* A round or octagonal plan, not a square shaft. A wider base course of
+  cobblestone and mossy stone, stone bricks above with a few cracked, mossy, andesite or tuff-brick
+  blocks mixed in (sparingly: texture, not noise), a string course between floors, and the top
+  storey a jettied timber frame (dark oak or spruce posts and beams, pale infill) carried on
+  upside-down stair corbels. Windows with depth: sills, trapdoor shutters, arched heads, a few
+  coloured panes (blue, yellow) in the study; never a bare pane in a flat wall.
+- *Things a wizard owns,* growing with the level: a porch with a lantern over the south door; a
+  second door in the north wall that opens on the star circle; a balcony with a railing and a brass
+  telescope (copper, lightning rods) trained north over the circle; an oriel; hanging lanterns on
+  chains; a stair turret with its own small hat and a bridge to the main tower; a lean-to alchemy
+  shed or library wing; inside, bookshelves, lecterns, an enchanting table from level 2, a brewing
+  stand, a cauldron, barrels, a bed is not needed.
+- *A yard, not two platforms.* One composed ground plan: the tower, the star circle and the garden
+  between and around them inside a low mossy dry-stone wall with lantern posts and a gate in the
+  south; a paved path from the north door to the circle; herb beds, a gnarled tree or two (logs and
+  leaves, built, persistent leaves), mushrooms, pumpkins, flowers in pots, vines and moss on the
+  walls. The yard grows with the level too.
+- *The star circle is the heart.* It must be beautiful seen from above and from the yard: a round
+  floor of dark stone (polished blackstone, deepslate tiles) in clean concentric rings, with an
+  eight-pointed compass star inlaid in lapis blue and thin brass lines (waxed cut copper), and a
+  handful of small glowing "stars" set flush in the floor at the constellation points (glowstone or
+  sea lanterns at levels 1-2; end rods may join from level 3). No checkerboard, no scattered white
+  tiles. Radius about 3 at level 1 growing to 7 or 8 at level 5.
+- *Rune stones that look like standing stones:* rough monoliths of different heights, two blocks
+  wide at the foot where they are tall, leaning a little (stairs, walls, slabs), each with a carved
+  face (chiseled deepslate, chiseled stone or tuff bricks) and its tagged candle on top; moss at
+  their feet, amethyst clusters growing beside them at higher levels. Four at level 1, twelve at
+  level 5, never joined across the circle.
+- *Five levels that are five buildings.* Each upgrade must be visible at a glance: level 1 a hedge
+  wizard's small tower (two storeys and the hat, a circle of four stones, a herb bed); level 2 a
+  storey taller with the timber storey and a wider circle; level 3 wider and taller with the
+  balcony and telescope, dormers, the shed, eight stones and the first End accents; level 4 the
+  stair turret with its bridge, the oriel, a bigger garden; level 5 the showpiece: a main tower
+  35 to 40 blocks to the tip, the turret, the wing, the observation deck, twelve stones and the
+  full star map. Use the box: 30 by 28 by 43.
+- *Still not a portal* (owner decision 3) and still open to the sky above the circle.
+
+**Limits.** Vanilla blocks only, every id through the block gate. Level 1 at most about 1,800
+blocks with its foundation, level 5 at most about 4,700. Materials a colony can get: no gilded
+blackstone, froglights, sponge, beacons or other rare blocks; gold blocks at most a handful. The
+tags and their rules, the anchor convention, `BOX` and every gate of T1 stay; the hut block may
+move inside the box (nothing is released yet) as long as all five levels still align on it.
+Small detail blocks (chains, lanterns, trapdoors, clusters, vines, candles) are welcome even where
+the preview renderer draws them crudely: the game is the final judge.
+
+**Renders.** As in T1 (front from the south-east, back from the north-west, ten files), plus a
+steep view of the star circle for levels 1, 3 and 5 (`RENDER_PITCH=70`, saved as
+`wizardtower<N>-top.png`). Look at every render and rework: at least three look-and-fix passes per
+level, and compare the five levels side by side for the growth from 1 to 5.
+
+**Done when.** `python tools/build_pack.py` prints `ALL OK` with fifteen blueprints; straight after
+it `git diff --exit-code --stat -- resources/blueprints` is clean; the build passes; the thirteen
+renders exist and show the art direction above at every level.
+
+**Out of scope.** Java code, lang files, sounds, README and changelog. The Launchpad and the End
+Gate.
+
 ## Chunk T2 - The third look in the code: the shooting star
 
 Builder: Opus (the worker AI's departure and arrival state machine with its restart and
