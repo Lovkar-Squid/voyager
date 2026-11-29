@@ -1363,7 +1363,7 @@ def _free_wall_cells(s, cx, cz, room, fy):
 
 def wt_library(s, p, cx, cz, room, fy, level):
     """The top storey: bookshelves along the north half of the wall (a candle on some), an
-    enchanting table and a lectern in the middle."""
+    enchanting table (a bookshelf with a candle at level 1) and a lectern in the middle."""
     for x, z in _free_wall_cells(s, cx, cz, room, fy):
         if z > cz:
             continue
@@ -1372,7 +1372,11 @@ def wt_library(s, p, cx, cz, room, fy, level):
             s.set(x, fy + 2, z, "minecraft:bookshelf")
         elif _noise(x, fy, z, 8) < 50:
             s.set(x, fy + 2, z, CANDLE_DECOR.format(n=1 + _noise(x, fy, z, 9) % 3))
-    s.set(cx, fy + 1, cz - 1, "minecraft:enchanting_table")
+    if level >= 2:   # diamonds and obsidian: from level 2, as on the End Gate
+        s.set(cx, fy + 1, cz - 1, "minecraft:enchanting_table")
+    else:
+        s.set(cx, fy + 1, cz - 1, "minecraft:bookshelf")
+        s.set(cx, fy + 2, cz - 1, CANDLE_DECOR.format(n=2))
     s.set(cx, fy + 1, cz + 1, "minecraft:lectern[facing=north,has_book=true,powered=false]")
 
 
