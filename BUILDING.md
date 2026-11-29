@@ -35,7 +35,7 @@ They resolve paths relative to the repository (`tools/paths.py`), read third-par
 
 | Script | Writes |
 |---|---|
-| `build_pack.py` | the ten blueprints + `pack.json` of the *Voyager* structure pack (`resources/blueprints/voyager/voyager/`) |
+| `build_pack.py` | the fifteen Departure Point blueprints (Launchpad, End Gate and Wizard's Tower, five levels each) + `pack.json` of the *Voyager* structure pack (`resources/blueprints/voyager/voyager/`); a blueprint whose decoded content is unchanged is left alone |
 | `gen_trips.py` | the five expedition plans (crafter recipes) and their End loot tables (`data/voyager/crafterrecipes`, `data/voyager/loot_table/recipes`) |
 | `gen_research.py` | the research tree and effects (`data/voyager/researches`) plus their lang keys |
 | `gen_sounds.py` | the six synthesized sounds (`assets/voyager/sounds/*.ogg`) and `sounds.json` |
@@ -52,11 +52,15 @@ They resolve paths relative to the repository (`tools/paths.py`), read third-par
 | `pastetest/`, `worldcheck.py` | paste all fifty blueprints through Structurize on a headless server and read the world back (see `pastetest/README.md`) |
 | `colonytest/` | a headless colony with both huts, both workers, a camera on each shelf and a hill for the lookout; drive day and night from the console and watch the log (`/root/nfserver/colonydrive.sh` is the driver used for alpha.21) |
 
-`designs.py` describes every level of both looks as voxels, `voxel.py` turns a design into a
+`designs.py` describes every level of the three Departure Point looks as voxels, `voxel.py` turns a design into a
 Structurize `.blueprint` (and back, for verification). `build_pack.py` is also the test suite for
 the buildings: it rejects unknown block ids (Structurize silently turns them into air), floating
-blocks on the Launchpad (with and without the rocket), unsupported ladders, lanterns and doors,
-rocket blocks overlapping the structure, and a departure point the Voyager could not walk to.
+blocks on the Launchpad (with and without the rocket) and the Wizard's Tower, unsupported ladders,
+lanterns and doors, rocket blocks overlapping the structure, blocks outside the shared footprint,
+and a departure point the Voyager could not walk to. For the Wizard's Tower it also checks the
+tags the code relies on: one `departure` cell with the `circle` floor block right under it and 12
+blocks of open sky above it, at least four `candle` tags, each on an unlit vanilla candle standing
+on a solid block, and no `gate`, `portal` or `rocket` tag.
 
 ```bash
 cd tools
@@ -70,3 +74,15 @@ python3 gen_skin.py
 
 `mcrender.py` runs *inside* Blender and renders a design with real block textures (`export_all.py`
 packs the designs for it); it was used to approve every level before it was ever built in a world.
+`blender_render.py` drives it in a windowless Blender, one design per run:
+
+```bash
+python tools/export_all.py wizardtower3       # writes tools/out/wizardtower3.b64
+RENDER_NAME=wizardtower3 MC_JAR=<client assets jar> blender -b --factory-startup --python tools/blender_render.py
+RENDER_NAME=wizardtower3 RENDER_ANGLE=225 RENDER_SUFFIX=-back MC_JAR=<client assets jar> blender -b --factory-startup --python tools/blender_render.py
+```
+
+The first writes `tools/out/shots/wizardtower3.png` from the south-east (the front), the second
+`wizardtower3-back.png` from the north-west. The renderer draws grass blocks and candles poorly
+(grass shows its side texture on top, a candle is almost invisible), so the designs use no grass
+and the circle's candles do not show in the renders.

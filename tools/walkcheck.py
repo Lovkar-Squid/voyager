@@ -56,7 +56,7 @@ def reachable(s, start, goal_adjacent):
 if __name__ == "__main__":
     import designs
     for lv in range(1, 6):
-        for fn in (designs.launchpad, designs.endgate):
+        for fn in (designs.launchpad, designs.endgate, designs.wizardtower):
             st = fn(lv)
             dep = [p for p, ts in st.tags.items() if "departure" in ts][0]
             ok, seen = reachable(st, dep, st.anchor)
