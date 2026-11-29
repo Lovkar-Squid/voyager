@@ -78,11 +78,14 @@ packs the designs for it); it was used to approve every level before it was ever
 
 ```bash
 python tools/export_all.py wizardtower3       # writes tools/out/wizardtower3.b64
-RENDER_NAME=wizardtower3 MC_JAR=<client assets jar> blender -b --factory-startup --python tools/blender_render.py
-RENDER_NAME=wizardtower3 RENDER_ANGLE=225 RENDER_SUFFIX=-back MC_JAR=<client assets jar> blender -b --factory-startup --python tools/blender_render.py
+RENDER_NAME=wizardtower3 MC_JAR=<client assets jar> MC_TEX_DIR=<texture cache> blender -b --factory-startup --python tools/blender_render.py
+RENDER_NAME=wizardtower3 RENDER_ANGLE=225 RENDER_SUFFIX=-back MC_JAR=<client assets jar> MC_TEX_DIR=<texture cache> blender -b --factory-startup --python tools/blender_render.py
+RENDER_NAME=wizardtower3 RENDER_PITCH=70 RENDER_SUFFIX=-top MC_JAR=<client assets jar> MC_TEX_DIR=<texture cache> blender -b --factory-startup --python tools/blender_render.py
 ```
 
 The first writes `tools/out/shots/wizardtower3.png` from the south-east (the front), the second
-`wizardtower3-back.png` from the north-west. The renderer draws grass blocks and candles poorly
+`wizardtower3-back.png` from the north-west, the third `wizardtower3-top.png`, a steep view of the
+star circle. `MC_TEX_DIR` is optional: the folder the block textures are extracted to once (the
+system temp folder when it is not set). The renderer draws grass blocks and candles poorly
 (grass shows its side texture on top, a candle is almost invisible), so the designs use no grass
 and the circle's candles do not show in the renders.

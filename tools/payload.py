@@ -1,9 +1,18 @@
-import sys, zlib, base64, json
-from designs import launchpad, endgate
+"""Write one design's render payload (zlib+base64 JSON) to tools/out/payload_<name>.txt.
+
+    python tools/payload.py wizardtower3
+"""
+import sys, zlib, base64
+from designs import launchpad, endgate, wizardtower
 import paths
+
+LOOKS = {'launchpad': launchpad, 'endgate': endgate, 'wizardtower': wizardtower}
+
 name = sys.argv[1]
-fn = launchpad if name.startswith('launchpad') else endgate
-s = fn(int(name[-1]))
+look, level = name[:-1], name[-1:]
+if look not in LOOKS or not level.isdigit():
+    sys.exit(f"unknown design {name!r}: expected one of {', '.join(LOOKS)} followed by a level 1-5")
+s = LOOKS[look](int(level))
 payload = base64.b64encode(zlib.compress(s.to_render_json().encode(), 9)).decode()
 open(paths.out(f'payload_{name}.txt'), 'w').write(payload)
 print(name, len(payload))

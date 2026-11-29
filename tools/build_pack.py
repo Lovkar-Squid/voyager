@@ -28,7 +28,8 @@ BUILDING_TYPE = "voyager:voyager"
 BE_TYPE = "voyager:colonybuilding"
 LOOKS = (designs.launchpad, designs.endgate, designs.wizardtower)
 OPEN_SKY = 12          # free blocks straight above the star circle's departure cell
-# One footprint for every level and every look (the union of the ten, anchors aligned): the
+# One footprint for every level and every look (fixed since the first ten designs, and the five
+# Wizard's Tower levels are drawn inside it, anchors aligned; colonies have built it): the
 # build tool outline never changes between upgrades and the builder clears the whole area
 # from level 1. Levels 1-4 are shifted so their hut block sits exactly where level 5's does.
 BOX = ((-15, 0, -16), (14, 43, 11))
