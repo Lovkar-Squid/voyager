@@ -278,6 +278,8 @@ public class Voyager {
      */
     public Voyager(IEventBus modEventBus, ModContainer container) {
         container.registerConfig(ModConfig.Type.SERVER, VoyagerConfig.SPEC, "voyager-server.toml");
+        // The owner's one-time Discord / Patreon chat line (shared marker with his other mods).
+        me.lovkar.voyager.links.Welcome.register();
         BLOCKS.register(modEventBus);
         ITEMS.register(modEventBus);
         BLOCK_ENTITIES.register(modEventBus);

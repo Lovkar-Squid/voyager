@@ -65,14 +65,14 @@ public class ConfigCheck {
 
     /** What the getters must return in one run. */
     private record Expected(int trips, int rations, double supply, double length, double dragon, boolean permanentDeath,
-                            double souvenir, double book, double map, List<String> enchantments) {
+                            double souvenir, double book, double map, List<String> enchantments, boolean showWelcome) {
     }
 
     /** The 0.4.0 plan's defaults: every one of them 0.3.9's behaviour, except the new reward chances. */
-    private static final Expected DEFAULTS = new Expected(1, 16, 1.0, 1.0, 0.10, true, 0.10, 0.05, 0.03, PLAN_BOOK_ENCHANTMENTS);
+    private static final Expected DEFAULTS = new Expected(1, 16, 1.0, 1.0, 0.10, true, 0.10, 0.05, 0.03, PLAN_BOOK_ENCHANTMENTS, true);
     /** What rigconfig/voyager-server.toml seeds: a non-default value for every key. */
     private static final Expected SEEDED = new Expected(3, 24, 0.5, 2.5, 0.75, false, 0.5, 0.25, 0.2,
-            List.of("minecraft:sharpness", "minecraft:unbreaking", "minecraft:silk_touch"));
+            List.of("minecraft:sharpness", "minecraft:unbreaking", "minecraft:silk_touch"), false);
 
     public ConfigCheck() {
         NeoForge.EVENT_BUS.addListener(this::onTick);
@@ -128,6 +128,7 @@ public class ConfigCheck {
         checkNear("endCityBookChance", VoyagerConfig.endCityBookChance(), want.book());
         checkNear("endMapChance", VoyagerConfig.endMapChance(), want.map());
         checkEq("bookEnchantments", VoyagerConfig.bookEnchantments(), want.enchantments());
+        checkEq("links.showWelcome", VoyagerConfig.showWelcome(), want.showWelcome());
         if (defaults) {
             final List<String> list = VoyagerConfig.bookEnchantments();
             check("default book list has no Mending", !list.contains("minecraft:mending"), list.size() + " enchantments");
@@ -137,7 +138,7 @@ public class ConfigCheck {
                     && VoyagerConfig.DEFAULT_SUPPLY_MULTIPLIER == 1.0 && VoyagerConfig.DEFAULT_TRIP_LENGTH_MULTIPLIER == 1.0
                     && VoyagerConfig.DEFAULT_DRAGON_CHANCE == 0.10 && VoyagerConfig.DEFAULT_PERMANENT_DEATH
                     && VoyagerConfig.DEFAULT_SOUVENIR_CHANCE == 0.10 && VoyagerConfig.DEFAULT_END_CITY_BOOK_CHANCE == 0.05
-                    && VoyagerConfig.DEFAULT_END_MAP_CHANCE == 0.03
+                    && VoyagerConfig.DEFAULT_END_MAP_CHANCE == 0.03 && VoyagerConfig.DEFAULT_SHOW_WELCOME
                     && VoyagerConfig.DEFAULT_BOOK_ENCHANTMENTS.equals(PLAN_BOOK_ENCHANTMENTS), "VoyagerConfig.DEFAULT_*");
         }
     }

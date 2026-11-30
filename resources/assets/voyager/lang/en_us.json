@@ -136,6 +136,7 @@
   "com.voyager.study.effect.deep_field": "Every Voyager expedition brings back one find more",
   "com.voyager.study.effect.apprentice": "One more astronomer per Observatory",
   "com.voyager.gui.study.tab": "Sky Studies",
+  "com.voyager.gui.study.links": "Discord / Support: discord.gg/BVztrTtXFu · patreon.com/cw/Lovkar",
   "com.voyager.gui.study.title": "The Observatory's Studies",
   "com.voyager.gui.study.idle": "%1$s of %2$s studied - pick the next",
   "com.voyager.gui.study.working": "%1$s: %2$s of %3$s nights",

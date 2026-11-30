@@ -1,0 +1,4 @@
+# Seeded by run-rigtest.ps1 -Name linkscheck -Mode off: the welcome line switched off.
+
+[links]
+	showWelcome = false

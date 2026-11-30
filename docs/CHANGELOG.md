@@ -19,6 +19,10 @@
 - Every text names the third look: the trip story on a souvenir ("Expedition 3 - Wizard's Tower,
   day 7"), the chat and log lines, the building's description and the "can't get to the
   departure point" line.
+- **Discord and Patreon links**, the same words as in Colony Seasons: one chat line the first time a player
+  joins (shared with the author's other mods, so it shows once per player; `links.showWelcome` in
+  `voyager-server.toml` turns it off), a closing thank-you with both links in the Mods-list
+  description, and a Discord / Support line at the bottom of the Observatory's sky study window.
 - Tested on the headless dedicated server: the five tower blueprints pasted through Structurize
   (`towerpaste`), a complete trip from a level-5 tower (`expedition -Mode tower`) and a wounded
   homecoming through the star circle with permanent death off (`expedition -Mode wounded-tower`),
