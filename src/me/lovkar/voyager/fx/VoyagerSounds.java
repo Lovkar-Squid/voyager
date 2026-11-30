@@ -18,6 +18,12 @@ public final class VoyagerSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> ROCKET_TOUCHDOWN = sound("rocket_touchdown");
     public static final DeferredHolder<SoundEvent, SoundEvent> GATE_CHARGE = sound("gate_charge");
     public static final DeferredHolder<SoundEvent, SoundEvent> GATE_WARP = sound("gate_warp");
+    /** Wizard's Tower: the runes round the star circle wake. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> RUNES_WAKE = sound("runes_wake");
+    /** Wizard's Tower: the Voyager leaves as a shooting star. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> STAR_RISE = sound("star_rise");
+    /** Wizard's Tower: a falling star brings them home. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> STAR_FALL = sound("star_fall");
 
     private VoyagerSounds() {
     }

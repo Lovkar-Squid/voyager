@@ -88,7 +88,7 @@ import java.util.stream.Collectors;
 /**
  * The Voyager's day: gear up, pack rations and supplies, walk to the departure point, leave
  * with a proper send-off, live through whatever the expedition roll turned up (fights, digging,
- * finds), come back with a landing / a flash at the gate and carry the haul into the hut.
+ * finds), come back with a landing / a flash at the gate / a falling star and carry the haul into the hut.
  *
  * The three away-states borrow the Nether Miner's state ids (NETHER_LEAVE/AWAY/RETURN) because
  * the state enum belongs to MineColonies; the behaviour is our own. Everything the Voyager does
@@ -198,7 +198,7 @@ public class EntityAIWorkVoyager extends AbstractEntityAICrafting<JobVoyager, Bu
     }
 
     private String lookName() {
-        return building.isEndGate() ? "End Gate" : "Launchpad";
+        return building.getLook().title();
     }
 
     /** Logs a status line once (repeating it every AI tick would drown the log) and publishes it on the job. */
@@ -246,6 +246,7 @@ public class EntityAIWorkVoyager extends AbstractEntityAICrafting<JobVoyager, Bu
 
     @Override
     protected IAIState decide() {
+        Effects.settleIfStranded(worker);
         if (landedAlready()) {
             // the AI restarted on the walk home from the landing or the gate: walk on, do not vanish
             // into the End again
@@ -345,9 +346,12 @@ public class EntityAIWorkVoyager extends AbstractEntityAICrafting<JobVoyager, Bu
         return AIWorkerState.NETHER_LEAVE;
     }
 
-    /** A Launchpad has one rocket; while it is away (or landing) nobody else can board. */
+    /**
+     * A Launchpad has one rocket; while it is away (or landing) nobody else can board. An End Gate and a
+     * Wizard's Tower have none: both Voyagers of a Buddy System crew may leave from them.
+     */
     private boolean rocketOut() {
-        return !building.isEndGate() && building.isRocketAway();
+        return building.hasRocket() && building.isRocketAway();
     }
 
     private boolean colonyTravelling() {
@@ -355,8 +359,8 @@ public class EntityAIWorkVoyager extends AbstractEntityAICrafting<JobVoyager, Bu
     }
 
     /**
-     * Still away on the job, but already stepped out of the landing or the gate: nothing of the trip is
-     * left but the walk to the hut. MineColonies' care for a hurt colonist (below 6 hp, as a driven-back
+     * Still away on the job, but already stepped out of the landing, the gate or the falling star: nothing of the
+     * trip is left but the walk to the hut. MineColonies' care for a hurt colonist (below 6 hp, as a driven-back
      * Voyager steps out) takes the citizen over whatever the job says, and a reload makes a new AI;
      * either restarts this AI on that walk. The job's saved landed mark tells it so at both looks - an
      * End Gate has nothing else to show for it, and a restarted AI that missed it went through the
@@ -391,12 +395,14 @@ public class EntityAIWorkVoyager extends AbstractEntityAICrafting<JobVoyager, Bu
     // ------------------------------------------------------------------ leaving
 
     /**
-     * Walk to the departure point (the rocket cabin / the gate dais), consume the supplies, roll
-     * the expedition and go: a Launchpad crew is already out of sight inside the hull, so they
-     * travel at once and the rocket follows at lift-off; at an End Gate the vortex builds up
-     * around the visible Voyager and the flash takes them.
+     * Walk to the departure point (the rocket cabin / the gate dais / the star circle), consume the
+     * supplies, roll the expedition and go: a Launchpad crew is already out of sight inside the hull, so
+     * they travel at once and the rocket follows at lift-off; at an End Gate the vortex builds up around
+     * the visible Voyager and the flash takes them; at a Wizard's Tower the runes wake, the Voyager rises
+     * over the star circle and leaves as a shooting star.
      */
     private IAIState launch() {
+        Effects.settleIfStranded(worker);
         if (job.isCountingDown()) {
             return getState();
         }
@@ -498,6 +504,21 @@ public class EntityAIWorkVoyager extends AbstractEntityAICrafting<JobVoyager, Bu
             });
             return getState();
         }
+        if (building.isWizardTower()) {
+            job.setCountingDown(true);
+            Voyager.LOGGER.info("[Voyager] the runes of the star circle at {} wake for {}", departure, name());
+            final BlockPos hut = building.getPosition();
+            Effects.towerDeparture(level, departure, hut, building.getCandlesInOrder(), building::lightCandle, worker,
+                    () -> IColonyManager.getInstance().getBuilding(level, hut) == building, () -> {
+                        job.setCountingDown(false);
+                        if (worker.isRemoved() || !worker.isAlive()) {
+                            return;
+                        }
+                        Voyager.LOGGER.info("[Voyager] {} rose over the star circle and left as a shooting star", name());
+                        travel(waiting, ticksAway);
+                    });
+            return getState();
+        }
         travel(waiting, ticksAway);
         Effects.rocketLaunch(level, departure, () -> {
             building.hideRocket();
@@ -563,6 +584,7 @@ public class EntityAIWorkVoyager extends AbstractEntityAICrafting<JobVoyager, Bu
      * into the backpack and the Voyager heads home.
      */
     private IAIState explore() {
+        Effects.settleIfStranded(worker);
         if (job.isLanded()) {
             // already stepped out of the landing or the gate on this trip: never back into the End
             return AIWorkerState.NETHER_RETURN;
@@ -666,7 +688,7 @@ public class EntityAIWorkVoyager extends AbstractEntityAICrafting<JobVoyager, Bu
         }
         final TripStory story = new TripStory(Trophies.place(job.getTally().beatTheDragon(), worker.getRandom()).id(),
                 name(), job.getExpedition(), job.getColony().getDay(),
-                building.isEndGate() ? TripStory.LOOK_END_GATE : TripStory.LOOK_LAUNCHPAD, job.getTally().fights());
+                building.getLook().story(), job.getTally().fights());
         final List<ItemStack> trophies = new ArrayList<>();
         if (roll.souvenir()) {
             trophies.add(Trophies.souvenir(story));
@@ -1148,11 +1170,12 @@ public class EntityAIWorkVoyager extends AbstractEntityAICrafting<JobVoyager, Bu
     // ------------------------------------------------------------------ home
 
     /**
-     * Homecoming in two acts: the landing (rocket back on the pad) or the gate lighting up
-     * again, with the Voyager stepping out at the key moment; then the walk to the hut with
-     * the haul.
+     * Homecoming in two acts: the landing (rocket back on the pad), the gate lighting up again or
+     * the falling star landing in the star circle, with the Voyager stepping out at the key moment;
+     * then the walk to the hut with the haul.
      */
     private IAIState comeHome() {
+        Effects.settleIfStranded(worker);
         job.setStatus(JobVoyager.Status.RETURNING, job.isDrivenBack()
                 ? "driven back - coming home wounded, empty-handed" : "back from the End - unloading the haul");
         keepWound();
@@ -1183,6 +1206,17 @@ public class EntityAIWorkVoyager extends AbstractEntityAICrafting<JobVoyager, Bu
             if (building.isEndGate()) {
                 Voyager.LOGGER.info("[Voyager] the gate at {} lights up for {}", building.getEffectCentre(), name());
                 Effects.gateArrival(level, building.getEffectCentre(), departure, appear);
+            } else if (building.isWizardTower()) {
+                // the falling star lands, the Voyager appears above the circle (the key moment: stepped out,
+                // visible, the wound set) and floats down; only on the floor does the walk home begin
+                Voyager.LOGGER.info("[Voyager] a falling star comes down over the star circle at {} with {}", departure, name());
+                final boolean othersAway = building.voyagerInTheEnd(worker.getCitizenData());
+                Effects.towerArrival(level, departure, building.getPosition(), building.getCandlesInOrder(),
+                        othersAway ? null : building::snuffCandle, worker, () -> {
+                            appear.run();
+                            // appear() ends the countdown; the float down to the floor is still part of the show
+                            job.setCountingDown(true);
+                        }, () -> job.setCountingDown(false));
             } else {
                 Voyager.LOGGER.info("[Voyager] rocket coming in to land at {} with {}", departure, name());
                 Effects.rocketLanding(level, departure, () -> {

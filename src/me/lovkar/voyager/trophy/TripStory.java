@@ -29,13 +29,14 @@ import java.util.List;
  * @param voyager    the Voyager's name
  * @param expedition the Departure Point's lifetime expedition number
  * @param day        the colony's day when the trip ended
- * @param look       {@link #LOOK_LAUNCHPAD} or {@link #LOOK_END_GATE}
+ * @param look       {@link #LOOK_LAUNCHPAD}, {@link #LOOK_END_GATE} or {@link #LOOK_WIZARD_TOWER}
  * @param fights     the fights won, by mob, in the order they were first met
  */
 public record TripStory(String place, String voyager, int expedition, int day, String look, List<Fight> fights) {
 
     public static final String LOOK_LAUNCHPAD = "launchpad";
     public static final String LOOK_END_GATE = "end_gate";
+    public static final String LOOK_WIZARD_TOWER = "wizard_tower";
 
     public static final String KEY_BROUGHT_BY = "com.voyager.story.brought_by";
     public static final String KEY_EXPEDITION = "com.voyager.story.expedition";

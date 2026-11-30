@@ -23,6 +23,7 @@ import me.lovkar.voyager.Voyager;
 import me.lovkar.voyager.VoyagerConfig;
 import me.lovkar.voyager.ai.ExpeditionRules;
 import me.lovkar.voyager.fx.Effects;
+import me.lovkar.voyager.trophy.TripStory;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -34,7 +35,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CandleBlock;
 import net.minecraft.world.level.block.LightBlock;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 import net.minecraft.util.Tuple;
@@ -46,13 +49,14 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Predicate;
 
 /**
- * The Departure Point. Whether it was built as a Launchpad or an End Gate only changes the
- * look (and the send-off effects); the work is the same: one expedition per launch window.
+ * The Departure Point. Whether it was built as a Launchpad, an End Gate or a Wizard's Tower only
+ * changes the look (and the send-off effects); the work is the same: one expedition per launch window.
  */
 public class BuildingVoyager extends AbstractBuilding {
 
@@ -63,6 +67,10 @@ public class BuildingVoyager extends AbstractBuilding {
     public static final String TAG_GATE = "gate";
     /** Every pane of the End Gate's portal film. */
     public static final String TAG_PORTAL = "portal";
+    /** The floor block of the Wizard's Tower's star circle, right under the departure cell: what makes the tower one. */
+    public static final String TAG_CIRCLE = "circle";
+    /** Every candle on a rune stone round the star circle (written unlit; they burn while a Voyager is in the End). */
+    public static final String TAG_CANDLE = "candle";
     /** Vanilla's invisible light source, full strength: what makes the portal glow. */
     private static final BlockState GATE_LIGHT = Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, 15);
     /** The stat a Voyager's homecoming adds to (the hut's statistics tab shows it). */
@@ -101,16 +109,79 @@ public class BuildingVoyager extends AbstractBuilding {
         }
     }
 
-    /** Both looks live in the same pack; the gate tag (or the blueprint path) tells them apart. */
-    public boolean isEndGate() {
-        if (getFirstLocationFromTag(TAG_GATE) != null) {
-            return true;
+    /**
+     * The three looks of a Departure Point. They live in the same pack and share the hut block; the look
+     * only decides the send-off and the homecoming, the name the texts use and the blueprints the next
+     * level is built from.
+     */
+    public enum Look {
+        LAUNCHPAD("Launchpad", "launchpad", TripStory.LOOK_LAUNCHPAD),
+        END_GATE("End Gate", "endgate", TripStory.LOOK_END_GATE),
+        WIZARD_TOWER("Wizard's Tower", "wizardtower", TripStory.LOOK_WIZARD_TOWER);
+
+        private final String title;
+        private final String schematic;
+        private final String story;
+
+        Look(final String title, final String schematic, final String story) {
+            this.title = title;
+            this.schematic = schematic;
+            this.story = story;
         }
-        final String path = getBlueprintPath();
-        return path != null && path.contains("endgate");
+
+        /** The name the log and the chat lines use (English, as the server logs it). */
+        public String title() {
+            return title;
+        }
+
+        /** The blueprint name without its level: what MineColonies loads for the next level. */
+        public String schematic() {
+            return schematic;
+        }
+
+        /** The look's id in a trophy's story ({@link TripStory}). */
+        public String story() {
+            return story;
+        }
     }
 
-    /** Centre of the ring for an End Gate, the cabin for a Launchpad: where the effects play. */
+    /**
+     * The one place that decides the look: the gate tag or the circle tag once the building stands,
+     * else the blueprint path (a hut placed but not built yet), else the Launchpad.
+     */
+    public Look getLook() {
+        if (getFirstLocationFromTag(TAG_GATE) != null) {
+            return Look.END_GATE;
+        }
+        if (getFirstLocationFromTag(TAG_CIRCLE) != null) {
+            return Look.WIZARD_TOWER;
+        }
+        final String path = getBlueprintPath();
+        if (path != null) {
+            if (path.contains(Look.END_GATE.schematic())) {
+                return Look.END_GATE;
+            }
+            if (path.contains(Look.WIZARD_TOWER.schematic())) {
+                return Look.WIZARD_TOWER;
+            }
+        }
+        return Look.LAUNCHPAD;
+    }
+
+    public boolean isEndGate() {
+        return getLook() == Look.END_GATE;
+    }
+
+    public boolean isWizardTower() {
+        return getLook() == Look.WIZARD_TOWER;
+    }
+
+    /** Only a Launchpad has a rocket: one crew at a time, and it leaves and lands with them. */
+    public boolean hasRocket() {
+        return getLook() == Look.LAUNCHPAD;
+    }
+
+    /** Centre of the ring for an End Gate, the cabin for a Launchpad, the departure cell over the star circle for a Wizard's Tower. */
     public BlockPos getEffectCentre() {
         final BlockPos gate = getFirstLocationFromTag(TAG_GATE);
         return gate != null ? gate : getDeparturePosition();
@@ -194,7 +265,7 @@ public class BuildingVoyager extends AbstractBuilding {
 
     /** Takes the rocket off the pad (every block tagged "rocket"), remembering it for the landing. */
     public void hideRocket() {
-        if (!stash.isEmpty()) {
+        if (!stash.isEmpty() || !hasRocket()) {
             return;
         }
         final Level level = colony.getWorld();
@@ -248,6 +319,136 @@ public class BuildingVoyager extends AbstractBuilding {
         return false;
     }
 
+    // ------------------------------------------------------------------ the star circle's candles
+
+    /**
+     * A Voyager of this building is out in the End: the crew-away notion without the last stretch of a
+     * trip, the walk from the circle to the hut. Once a Voyager has stepped out of the falling star they
+     * are back, and the candles the ring of sparks put out must stay out. {@code except} is left out of
+     * the count (the Voyager coming home right now), or null.
+     */
+    public boolean voyagerInTheEnd(final @Nullable ICitizenData except) {
+        for (final ICitizenData citizen : getAllAssignedCitizen()) {
+            if (citizen == except) {
+                continue;
+            }
+            if (colony.getTravellingManager().isTravelling(citizen)) {
+                return true;
+            }
+            if (citizen.getJob() instanceof JobVoyager job && job.isAway() && !job.isLanded()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** A send-off or homecoming show of this building is playing: it lights and puts out the candles itself. */
+    private boolean showRunning() {
+        for (final ICitizenData citizen : getAllAssignedCitizen()) {
+            if (citizen.getJob() instanceof JobVoyager job && job.isCountingDown()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The tagged candles in order round the circle: clockwise seen from above, starting with the one
+     * nearest the line from the centre to the tower, so the runes wake in a ring that ends where it began.
+     */
+    public List<BlockPos> getCandlesInOrder() {
+        final BlockPos centre = getDeparturePosition();
+        final double start = Math.atan2(getPosition().getZ() - centre.getZ(), getPosition().getX() - centre.getX());
+        final List<BlockPos> candles = new ArrayList<>(getLocationsFromTag(TAG_CANDLE));
+        candles.sort(Comparator.<BlockPos>comparingDouble(p -> {
+            double a = Math.atan2(p.getZ() - centre.getZ(), p.getX() - centre.getX()) - start;
+            while (a < 0.0) {
+                a += 2.0 * Math.PI;
+            }
+            return a % (2.0 * Math.PI);
+        }).thenComparingDouble(p -> p.distSqr(centre)));
+        return candles;
+    }
+
+    /** Lights one tagged candle (the departure show calls this rune by rune). */
+    public void lightCandle(final BlockPos pos) {
+        if (getLocationsFromTag(TAG_CANDLE).contains(pos)) {
+            setCandle(pos, true);
+        }
+    }
+
+    /** Puts one tagged candle out (the ring of sparks of the homecoming calls this as it passes). */
+    public void snuffCandle(final BlockPos pos) {
+        if (getLocationsFromTag(TAG_CANDLE).contains(pos)) {
+            setCandle(pos, false);
+        }
+    }
+
+    /** Whether any tagged candle burns right now (the ambient shimmer is stronger then). */
+    public boolean anyCandleLit() {
+        final Level level = colony.getWorld();
+        if (level == null) {
+            return false;
+        }
+        for (final BlockPos pos : getLocationsFromTag(TAG_CANDLE)) {
+            if (WorldUtil.isBlockLoaded(level, pos)) {
+                final BlockState state = level.getBlockState(pos);
+                if (isCandle(state) && state.getValue(BlockStateProperties.LIT)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean isCandle(final BlockState state) {
+        return state.getBlock() instanceof CandleBlock && state.hasProperty(BlockStateProperties.LIT);
+    }
+
+    /**
+     * Sets one candle lit or out. Only a block that is a candle is touched (a player may have put
+     * something else on the rune stone), never while a builder has a work order here (the blueprint
+     * writes them unlit and the builder would fight us), and a drowned candle does not light.
+     */
+    private boolean setCandle(final BlockPos pos, final boolean lit) {
+        final Level level = colony.getWorld();
+        if (level == null || isPendingConstruction() || !WorldUtil.isBlockLoaded(level, pos)) {
+            return false;
+        }
+        final BlockState state = level.getBlockState(pos);
+        if (!isCandle(state) || state.getValue(BlockStateProperties.LIT) == lit) {
+            return false;
+        }
+        if (lit && state.hasProperty(BlockStateProperties.WATERLOGGED) && state.getValue(BlockStateProperties.WATERLOGGED)) {
+            return false;
+        }
+        level.setBlock(pos, state.setValue(BlockStateProperties.LIT, lit), Block.UPDATE_ALL);
+        return true;
+    }
+
+    /**
+     * Every tagged candle lit while a Voyager of this building is in the End, out otherwise: after a
+     * restart, a show that never played, an upgrade (the blueprint writes them unlit) or a player who
+     * lit or snuffed one by hand. Leaves them alone while a show plays (it lights and snuffs them itself)
+     * and while a work order is open.
+     */
+    public void syncCandles() {
+        if (!isWizardTower() || isPendingConstruction() || showRunning()) {
+            return;
+        }
+        final boolean lit = voyagerInTheEnd(null);
+        int changed = 0;
+        for (final BlockPos pos : getLocationsFromTag(TAG_CANDLE)) {
+            if (setCandle(pos, lit)) {
+                changed++;
+            }
+        }
+        if (changed > 0) {
+            Voyager.LOGGER.info("[Voyager] The star circle at {}: {} candle(s) {} again ({})",
+                    getDeparturePosition(), changed, lit ? "lit" : "put out", lit ? "a Voyager is in the End" : "nobody is in the End");
+        }
+    }
+
     /**
      * Every colony tick: a Voyager whose travel time is up is called back at once (MineColonies
      * itself only respawns missing citizens every five minutes or at dawn), and a rocket that is
@@ -265,7 +466,11 @@ public class BuildingVoyager extends AbstractBuilding {
                 }
             }
         }
-        if (isRocketAway() && !crewAway() && !returningEmpty && colony.getWorld() instanceof ServerLevel level) {
+        for (final ICitizenData citizen : getAllAssignedCitizen()) {
+            // nobody stays floating after a show that could not end (a restart, an unloaded chunk)
+            citizen.getEntity().ifPresent(Effects::settleIfStranded);
+        }
+        if (hasRocket() && isRocketAway() && !crewAway() && !returningEmpty && colony.getWorld() instanceof ServerLevel level) {
             // the crew did not make it (or was dismissed mid-flight): the rocket comes home on its own
             returningEmpty = true;
             Voyager.LOGGER.info("[Voyager] Rocket at {} is coming back without its crew", getPosition());
@@ -288,9 +493,18 @@ public class BuildingVoyager extends AbstractBuilding {
                 }
             }
         }
+        // the tower: candles that tell whether a Voyager is out there, and a shimmer over the star circle
+        if (getBuildingLevel() > 0 && isWizardTower() && !isPendingConstruction() && colony.getWorld() instanceof ServerLevel level) {
+            syncCandles();
+            final BlockPos stand = getDeparturePosition();
+            Effects.ambientTower(level, stand, getLocationsFromTag(TAG_CANDLE),
+                    () -> IColonyManager.getInstance().getBuilding(level, getPosition()) == this
+                            && WorldUtil.isBlockLoaded(level, stand) && !isPendingConstruction(),
+                    this::anyCandleLit);
+        }
     }
 
-    /** A new level means a new rocket from the blueprint; whatever we stowed is history. */
+    /** A new level means a new rocket from the blueprint (whatever we stowed is history), or unlit candles. */
     @Override
     public void onUpgradeComplete(final @Nullable Blueprint blueprint, final int newLevel) {
         super.onUpgradeComplete(blueprint, newLevel);
@@ -299,11 +513,13 @@ public class BuildingVoyager extends AbstractBuilding {
             stash.clear();
         }
         lightGate();
+        // the builder wrote the candles unlit: light them again if a Voyager is out there
+        syncCandles();
     }
 
     @Override
     public @NotNull String getSchematicName() {
-        return isEndGate() ? "endgate" : "launchpad";
+        return getLook().schematic();
     }
 
     @Override

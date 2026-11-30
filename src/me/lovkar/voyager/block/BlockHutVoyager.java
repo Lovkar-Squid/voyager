@@ -12,7 +12,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The Departure Point - the hut block shared by the Launchpad and the End Gate.
+ * The Departure Point - the hut block shared by the Launchpad, the End Gate and the Wizard's Tower.
  *
  * AbstractColonyBlock hardcodes the "minecolonies" namespace in getRegistryName() and
  * creates MineColonies' own block entity, whose type only accepts MineColonies huts;
