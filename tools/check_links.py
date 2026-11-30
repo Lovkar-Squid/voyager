@@ -1,8 +1,9 @@
 """The links of the owner's decision of 20 Nov 2026 (chunk T3), checked where they are written.
 
-1. The mods.toml description has both links in full (https) and a thank-you.
+1. The mods.toml description has both links in full (https) and a thank-you, and ends with the approved closing
+   paragraph word for word.
 2. The lang line of the Observatory's sky study window says "Discord / Support" and has both links as the window shows
-   them (discord.gg/BVztrTtXFu, patreon.com/cw/Lovkar).
+   them (discord.gg/BVztrTtXFu, patreon.com/cw/Lovkar), word for word the approved line.
 3. The welcome line in links/Welcome.java (TEXT, its \\uXXXX escapes read as the characters they stand for) is the
    sentence the owner approved word for word, and the two URL constants are exact.
 4. The README names both links and the switch links.showWelcome.
@@ -24,6 +25,10 @@ PATREON_SHOWN = "patreon.com/cw/Lovkar"
 APPROVED = ("Thanks for playing Lovkar's mods! News, help and test builds on Discord: discord.gg/BVztrTtXFu"
             " · Support the mods on Patreon: patreon.com/cw/Lovkar")
 LANG_KEY = "com.voyager.gui.study.links"
+# the window line and the description's closing paragraph, word for word as in Colony Seasons
+LANG_LINE = "Discord / Support: discord.gg/BVztrTtXFu · patreon.com/cw/Lovkar"
+CLOSING = ("Made by Lovkar & Claude. Thank you for playing! News, help and test builds on Discord: https://discord.gg/BVztrTtXFu."
+           " Support the mods on Patreon: https://www.patreon.com/cw/Lovkar.")
 
 
 def java_string(text, name):
@@ -47,12 +52,16 @@ def problems():
             out.append(f"neoforge.mods.toml: the description does not have {url}")
     if "thank" not in description.lower():
         out.append("neoforge.mods.toml: the description has no thank-you")
+    if not description.endswith(CLOSING):
+        out.append("neoforge.mods.toml: the description does not end with the approved closing paragraph")
 
     lang = json.loads((REPO / "resources" / "assets" / "voyager" / "lang" / "en_us.json").read_text(encoding="utf-8"))
     line = lang.get(LANG_KEY, "")
     for part in ("Discord / Support", DISCORD_SHOWN, PATREON_SHOWN):
         if part not in line:
             out.append(f"en_us.json: {LANG_KEY} does not have {part!r}")
+    if line != LANG_LINE:
+        out.append(f"en_us.json: {LANG_KEY} is not the approved line word for word: {line!r}")
     window = (REPO / "src" / "me" / "lovkar" / "voyager" / "client" / "SkyStudyWindow.java").read_text(encoding="utf-8")
     if f'"{LANG_KEY}"' not in window:
         out.append(f"SkyStudyWindow.java does not show {LANG_KEY}")

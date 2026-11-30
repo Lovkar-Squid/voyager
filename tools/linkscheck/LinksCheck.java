@@ -35,7 +35,8 @@ import java.util.UUID;
  * Headless check of the welcome line with the Discord and Patreon links on the dedicated test server.
  *
  * <p>Default run: a new fake player is offered the line once (one line, both links clickable, the shared marker
- * PlayerPersisted / lovkar_mods / welcome_shown set), a second login sends nothing, and a player who already carries
+ * PlayerPersisted / lovkar_mods / welcome_shown set), a second login, a rejoin from the saved player data and a
+ * death (restoreFrom) send nothing, and a player who already carries
  * the shared marker (as if Colony Seasons had set it) gets nothing and keeps the keys beside it. {@code -Mode off}
  * ({@code rigconfig-off/voyager-server.toml} with links.showWelcome = false): nothing is sent and no marker is
  * written, and after the switch is turned on the same player is greeted once. Prints "[linkscheck] CHECK ..." lines
@@ -140,6 +141,23 @@ public class LinksCheck {
         checkEq("a second login (a rejoin): no line", first.welcomes(), 1);
         check("a second offer: false", !Welcome.offer(first), "");
         checkEq("still counted once", Welcome.sent() - sent0, 1);
+        // a real rejoin: a new player object read back from the saved player data
+        final Listener rejoined = listener(level, "first");
+        rejoined.load(first.saveWithoutId(new CompoundTag()));
+        check("a rejoin (saved and loaded player data) keeps the marker", marked(rejoined), "");
+        login(rejoined);
+        checkEq("and its login sends no line", rejoined.welcomes(), 0);
+        // death: the new player object of the same player keeps the marker
+        final Listener reborn = listener(level, "first");
+        try {
+            reborn.restoreFrom(first, false);
+        } catch (final RuntimeException refused) {
+            LOGGER.info("[linkscheck] restoreFrom on a fake player: {}", refused.getClass().getSimpleName());
+        }
+        check("after death (restoreFrom) the marker is kept", marked(reborn), "");
+        login(reborn);
+        checkEq("and a login after it sends no line", reborn.welcomes(), 0);
+        checkEq("still counted once after the rejoin and the death", Welcome.sent() - sent0, 1);
 
         // another of the owner's mods set the marker first, and keeps a key of its own beside it
         final Listener other = listener(level, "other");
