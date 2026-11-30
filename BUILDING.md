@@ -60,7 +60,9 @@ lanterns and doors, rocket blocks overlapping the structure, blocks outside the 
 and a departure point the Voyager could not walk to. For the Wizard's Tower it also checks the
 tags the code relies on: one `departure` cell with the `circle` floor block right under it and 12
 blocks of open sky above it, at least four `candle` tags, each on an unlit vanilla candle standing
-on a solid block, and no `gate`, `portal` or `rocket` tag.
+on a solid block, and no `gate`, `portal` or `rocket` tag - and what a level costs: at most
+1,800 blocks with the foundation at level 1 and 4,700 at level 5, no rare blocks (gilded
+blackstone, froglights, sponge, beacons and the like) and at most four gold blocks.
 
 ```bash
 cd tools
@@ -86,6 +88,7 @@ RENDER_NAME=wizardtower3 RENDER_PITCH=70 RENDER_SUFFIX=-top MC_JAR=<client asset
 The first writes `tools/out/shots/wizardtower3.png` from the south-east (the front), the second
 `wizardtower3-back.png` from the north-west, the third `wizardtower3-top.png`, a steep view of the
 star circle. `MC_TEX_DIR` is optional: the folder the block textures are extracted to once (the
-system temp folder when it is not set). The renderer draws grass blocks and candles poorly
-(grass shows its side texture on top, a candle is almost invisible), so the designs use no grass
-and the circle's candles do not show in the renders.
+system temp folder when it is not set). The renderer draws small detail blocks crudely (a candle
+is almost invisible, a chain or a lantern is a plain box, a potted plant shows only its plant, a
+vine is a flat plate), so the circle's candles hardly show in the renders: the game is the final
+judge of those.

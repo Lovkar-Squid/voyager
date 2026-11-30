@@ -149,6 +149,28 @@ def wizard_tags(s):
     return bad
 
 
+# What a colony can afford for the Wizard's Tower: blocks per level with the foundation (the plan's
+# limits for levels 1 and 5), no rare blocks, gold blocks at most a handful.
+WIZARD_BLOCKS = {1: 1800, 5: 4700}
+RARE_WORDS = ("gilded_blackstone", "froglight", "sponge", "beacon", "netherite", "diamond_block", "emerald_block")
+GOLD_BLOCKS = 4
+
+
+def wizard_materials(s, level):
+    """Problems with what a level of the Wizard's Tower costs (empty when a colony can afford it)."""
+    bad = []
+    names = [voxel.parse_state(b)[0] for b in s.blocks.values() if b != KEEP]
+    if level in WIZARD_BLOCKS and len(names) > WIZARD_BLOCKS[level]:
+        bad.append(f"{len(names)} blocks, more than the {WIZARD_BLOCKS[level]} a colony is asked for at level {level}")
+    rare = sorted({n for n in names if any(w in n for w in RARE_WORDS)})
+    if rare:
+        bad.append(f"rare blocks {rare}")
+    gold = names.count("minecraft:gold_block")
+    if gold > GOLD_BLOCKS:
+        bad.append(f"{gold} gold blocks (at most {GOLD_BLOCKS})")
+    return bad
+
+
 def write_if_changed(s, path, file_name):
     """Write the blueprint, but keep the file on disk when its decoded content is the same."""
     tmp = paths.out(file_name + ".new")             # scratch, outside the pack
@@ -219,6 +241,9 @@ def main():
             if fn is designs.wizardtower:
                 for problem in wizard_tags(s):
                     print("!! tags:", s.name, problem)
+                    ok = False
+                for problem in wizard_materials(s, lv):
+                    print("!! materials:", s.name, problem)
                     ok = False
             pad_ground(s)
             walk_ok, why = walkable_departure(s)
