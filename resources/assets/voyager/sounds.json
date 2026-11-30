@@ -52,5 +52,32 @@
         "stream": false
       }
     ]
+  },
+  "runes_wake": {
+    "subtitle": "subtitles.voyager.runes_wake",
+    "sounds": [
+      {
+        "name": "voyager:runes_wake",
+        "stream": false
+      }
+    ]
+  },
+  "star_rise": {
+    "subtitle": "subtitles.voyager.star_rise",
+    "sounds": [
+      {
+        "name": "voyager:star_rise",
+        "stream": false
+      }
+    ]
+  },
+  "star_fall": {
+    "subtitle": "subtitles.voyager.star_fall",
+    "sounds": [
+      {
+        "name": "voyager:star_fall",
+        "stream": false
+      }
+    ]
   }
 }

@@ -69,7 +69,7 @@ import java.util.Map;
  * Voyager - a MineColonies profession that explores the End.
  *
  * One building ("Departure Point", registry name voyager:voyager) with two looks in the
- * bundled "Voyager" structure pack: the Launchpad and the End Gate. The worker leaves from
+ * bundled "Voyager" structure pack: the Launchpad, the End Gate and the Wizard's Tower. The worker leaves from
  * the block tagged "departure", is away for a while and comes back with End loot - or not.
  *
  * Registration follows the MC Trade Post pattern: our own block-entity type for the hut

@@ -148,7 +148,7 @@ public class ConfigCheck {
         // getVersion() returns a Maven type the probe is not compiled against: ask it by name
         final IModInfo info = ModList.get().getModContainerById(Voyager.MODID).map(c -> c.getModInfo()).orElse(null);
         final String version = info == null ? "?" : String.valueOf(IModInfo.class.getMethod("getVersion").invoke(info));
-        check("version", "0.4.0".equals(version), version);
+        check("version", "0.4.1".equals(version), version);
         final Path lang = ModList.get().getModFileById(Voyager.MODID).getFile().findResource("assets", "voyager", "lang", "en_us.json");
         final JsonObject json;
         try (Reader reader = Files.newBufferedReader(lang, StandardCharsets.UTF_8)) {

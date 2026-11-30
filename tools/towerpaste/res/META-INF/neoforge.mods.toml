@@ -1,0 +1,26 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="GPL-3.0-or-later"
+[[mods]]
+modId="voyagertowerpaste"
+version="1.0.0"
+displayName="Voyager Wizard's Tower paste check"
+description="Headless test: the five Wizard's Tower blueprints are pasted through Structurize, registered as Departure Points, and their look, tags, candles and blocks are checked."
+[[dependencies.voyagertowerpaste]]
+modId="voyager"
+type="required"
+versionRange="*"
+ordering="AFTER"
+side="SERVER"
+[[dependencies.voyagertowerpaste]]
+modId="minecolonies"
+type="required"
+versionRange="*"
+ordering="AFTER"
+side="SERVER"
+[[dependencies.voyagertowerpaste]]
+modId="structurize"
+type="required"
+versionRange="*"
+ordering="AFTER"
+side="SERVER"

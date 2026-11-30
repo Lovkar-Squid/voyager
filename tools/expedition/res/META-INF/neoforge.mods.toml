@@ -5,7 +5,7 @@ license="GPL-3.0-or-later"
 modId="voyagerexpedition"
 version="1.0.0"
 displayName="Voyager expedition play-test"
-description="Headless test: a real colony sends a Voyager on an expedition (a full loop, Dragon Hunt, a lost Voyager, a wounded one) and the probe checks what happens."
+description="Headless test: a real colony sends a Voyager on an expedition (a full loop, Dragon Hunt, a lost Voyager, a wounded one, at each look) and the probe checks what happens."
 [[dependencies.voyagerexpedition]]
 modId="voyager"
 type="required"

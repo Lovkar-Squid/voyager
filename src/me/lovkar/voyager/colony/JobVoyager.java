@@ -53,10 +53,10 @@ public class JobVoyager extends AbstractJobCrafter<EntityAIWorkVoyager, JobVoyag
      */
     private boolean homeward = false;
     /**
-     * The Voyager has stepped out of the landing (or the gate) on this trip, and only the walk to the hut
-     * is left. Set when they appear, cleared when they reach the hut and when a new trip starts. Saved:
-     * an End Gate has nothing else to show for it (a Launchpad has its rocket back on the pad), and an AI
-     * restarted on that walk - MineColonies' care for a hurt colonist below 6 hp does it to every
+     * The Voyager has stepped out of the landing (or the gate, or the falling star) on this trip, and only
+     * the walk to the hut is left. Set when they appear, cleared when they reach the hut and when a new trip
+     * starts. Saved: an End Gate or a Wizard's Tower has nothing else to show for it (a Launchpad has its
+     * rocket back on the pad); the tower's candles stay out once it is set; and an AI restarted on that walk - MineColonies' care for a hurt colonist below 6 hp does it to every
      * driven-back Voyager, a reload does it to anyone - must walk on, not go through the arrival again.
      */
     private boolean landed = false;
@@ -92,7 +92,7 @@ public class JobVoyager extends AbstractJobCrafter<EntityAIWorkVoyager, JobVoyag
         WAITING_WINDOW,
         /** Launchpad only: the rocket is out with the other crew member. */
         WAITING_ROCKET,
-        /** On the way to the rocket or the dais; the send-off may be running. */
+        /** On the way to the rocket, the dais or the star circle; the send-off may be running. */
         BOARDING,
         /** Out in the End. */
         AWAY,

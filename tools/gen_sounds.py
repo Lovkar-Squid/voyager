@@ -1,6 +1,6 @@
 """Synthesise the Voyager's own sound effects (no stock Minecraft sounds) and write sounds.json.
 
-Six mono OGG files under resources/assets/voyager/sounds/ - Minecraft only attenuates mono
+Nine mono OGG files under resources/assets/voyager/sounds/ - Minecraft only attenuates mono
 sounds by distance, so everything here is mono:
 
   rocket_ignition   engines light under the skirt, building rumble and crackle   (~2.0 s)
@@ -9,9 +9,21 @@ sounds by distance, so everything here is mono:
   rocket_touchdown  thud, clank and a hiss of steam                              (~1.8 s)
   gate_charge       the ring hums and shimmers, gathering End light              (~2.2 s)
   gate_warp         the flash: crack, zap and a ringing tail                     (~1.6 s)
+  runes_wake        Wizard's Tower: a soft pad and a rising ring of chimes       (~3.2 s)
+  star_rise         the shooting star leaves: a bloom of bells, a whoosh away    (~3.4 s)
+  star_fall         a falling star comes in and lands softly in a chord          (~3.6 s)
 
 Timings match fx/Effects.java: ROCKET_LIFTOFF_TICK=30 (1.5 s), ROCKET_TOUCHDOWN_TICK=60 (3.0 s),
-GATE_VANISH_TICK=40 (2.0 s), GATE_APPEAR_TICK=30 (1.5 s, gate_charge is played pitched up there).
+GATE_VANISH_TICK=40 (2.0 s), GATE_APPEAR_TICK=30 (1.5 s, gate_charge is played pitched up there),
+TOWER_RUNES_TICKS=60 (3.0 s of runes_wake), TOWER_IMPACT_TICK=40 (star_fall lands at 2.0 s).
+
+    python tools/gen_sounds.py               makes only the sounds whose .ogg is missing
+    python tools/gen_sounds.py star_fall     makes the named ones again (and the missing ones)
+    python tools/gen_sounds.py --all         makes every one again
+
+sounds.json is always written with all nine. The six older sounds draw their noise from one shared
+seed in the order above, so only --all reproduces them; the three tower sounds have a seed of their
+own and come out the same whenever they are made. A released .ogg is left alone unless named.
 """
 import json
 import os
@@ -25,6 +37,8 @@ import paths
 
 OUT = paths.res("assets", "voyager", "sounds")
 RNG = np.random.default_rng(20260902)
+# the tower's sounds have noise of their own, so making them never shifts the older sounds' noise
+TOWER_RNG = np.random.default_rng(20261130)
 
 
 def t(dur):
@@ -222,6 +236,109 @@ def gate_warp():
     return fade(normalize(soft(mix, 1.4)), 1, 150)
 
 
+# ------------------------------------------------------------------ the Wizard's Tower: soft and magical, no thunder
+
+def tower_noise(dur):
+    return TOWER_RNG.standard_normal(int(dur * SR))
+
+
+def bell(freq, dur, decay=2.6, bright=1.0):
+    """A soft glass-bell chime: inharmonic partials, the high ones dying first, a gentle attack."""
+    tt = t(dur)
+    out = np.zeros_like(tt)
+    for ratio, a in ((1.0, 1.0), (2.76, 0.32 * bright), (5.40, 0.14 * bright), (8.93, 0.05 * bright)):
+        out += a * np.sin(2 * np.pi * freq * ratio * tt) * np.exp(-tt * decay * ratio ** 0.5)
+    return out * np.minimum(1.0, tt / 0.006)
+
+
+def put(buf, sig, at):
+    """Adds sig into buf from second `at` on (what runs past the end is cut)."""
+    i = int(at * SR)
+    end = min(len(buf), i + len(sig))
+    if i < end:
+        buf[i:end] += sig[: end - i]
+
+
+def sparkles(dur, density_curve, lo=3200, hi=7400):
+    """Tiny high pings, like light glinting. density_curve: pings per second, one value per sample."""
+    n = int(dur * SR)
+    out = np.zeros(n)
+    hits = np.nonzero(TOWER_RNG.random(n) < np.asarray(density_curve) / SR)[0]
+    ping_t = np.arange(int(0.05 * SR)) / SR
+    for i in hits:
+        freq = TOWER_RNG.uniform(lo, hi)
+        ping = np.sin(2 * np.pi * freq * ping_t) * np.exp(-ping_t * 70) * TOWER_RNG.uniform(0.3, 1.0)
+        put(out, ping, i / SR)
+    return out
+
+
+def airy(dur, cutoffs, lo=500):
+    """A breath of air: noise above lo Hz under a low-pass whose cutoff (Hz, one per sample) moves."""
+    return varying_lowpass(highpass(tower_noise(dur), lo, order=2), cutoffs)
+
+
+def runes_wake():
+    dur = 3.2
+    tt = t(dur)
+    # a pad in D lydian, breathing in
+    pad = np.zeros_like(tt)
+    for freq, a in ((293.66, 0.5), (440.0, 0.4), (554.37, 0.25), (659.25, 0.22), (830.61, 0.12)):
+        trem = 0.75 + 0.25 * np.sin(2 * np.pi * 0.9 * tt + freq)
+        pad += a * np.sin(2 * np.pi * freq * tt * (1 + 0.002 * np.sin(2 * np.pi * 4.6 * tt))) * trem
+    pad *= env([(0, 0.0), (0.6, 0.45), (2.4, 0.55), (3.2, 0.0)], dur)
+    # the runes: a rising ring of chimes, one after another (the candles light over 3 s)
+    chimes = np.zeros_like(tt)
+    notes = (587.33, 659.25, 739.99, 880.0, 987.77, 1174.66, 1318.51, 1479.98)
+    for k, freq in enumerate(notes):
+        put(chimes, bell(freq, 1.6, decay=2.4) * (0.55 + 0.06 * k), 0.12 + k * 0.33)
+    breath = airy(dur, 900 + 2600 * (tt / dur) ** 1.5) * env([(0, 0.0), (1.0, 0.25), (2.8, 0.4), (3.2, 0.0)], dur)
+    glints = sparkles(dur, 6 + 40 * (tt / dur) ** 2) * 0.35
+    mix = pad * 0.55 + chimes * 0.8 + breath * 0.35 + glints
+    return fade(normalize(soft(mix, 1.1), 0.8), 40, 120)
+
+
+def star_rise():
+    dur = 3.4
+    tt = t(dur)
+    # the vanish: a bright bloom of bells
+    bloom = np.zeros_like(tt)
+    for freq, a in ((1174.66, 0.6), (1760.0, 0.45), (2349.32, 0.3), (1479.98, 0.35)):
+        bloom += a * bell(freq, dur, decay=3.2, bright=0.8)
+    # the star climbs away: a whoosh opening up fast, then thinning out with the distance
+    whoosh = airy(dur, 600 + 3800 * np.exp(-((tt - 0.45) / 0.35) ** 2) + 900 * np.exp(-tt * 0.8), lo=350)
+    whoosh *= env([(0, 0.0), (0.12, 0.6), (0.5, 1.0), (1.4, 0.45), (3.0, 0.05), (3.4, 0.0)], dur)
+    # a glissando of light going up and away
+    gliss, _ = sweep(700, 2600, dur)
+    gliss *= env([(0, 0.0), (0.2, 0.3), (1.2, 0.22), (2.6, 0.04), (3.4, 0.0)], dur)
+    glints = sparkles(dur, 120 * np.exp(-tt * 1.2) + 4) * 0.45
+    mix = bloom * 0.7 + whoosh * 0.6 + gliss * 0.4 + glints
+    return fade(normalize(soft(mix, 1.1), 0.82), 3, 250)
+
+
+def star_fall():
+    dur = 3.6
+    land = 2.0          # TOWER_IMPACT_TICK = 40
+    tt = t(dur)
+    before = np.clip(tt / land, 0, 1)
+    # coming in from far: the air opens up and grows louder as it nears
+    whoosh = airy(dur, 500 + 3600 * before ** 2.2, lo=300)
+    whoosh *= env([(0, 0.02), (1.0, 0.25), (1.8, 0.85), (land, 1.0), (land + 0.25, 0.15), (dur, 0.0)], dur)
+    gliss, _ = sweep(2400, 650, land)
+    gliss = np.concatenate([gliss, np.zeros(len(tt) - len(gliss))])
+    gliss *= env([(0, 0.0), (0.4, 0.18), (1.8, 0.3), (land, 0.0), (dur, 0.0)], dur)
+    # the landing: no thud - a soft chord blooming out of the circle, and a warm low swell under it
+    chord = np.zeros_like(tt)
+    for freq, a in ((587.33, 0.55), (880.0, 0.45), (1174.66, 0.35), (1479.98, 0.25), (1760.0, 0.15)):
+        put(chord, bell(freq, dur - land, decay=1.6, bright=0.7) * a, land)
+    swell_t = t(dur - land)
+    swell = np.sin(2 * np.pi * 146.83 * swell_t) * np.minimum(1, swell_t / 0.03) * np.exp(-swell_t * 2.2) * 0.5
+    low = np.zeros_like(tt)
+    put(low, swell, land)
+    glints = sparkles(dur, 3 + 160 * np.exp(-np.maximum(tt - land, 0) * 2.5) * (tt >= land)) * 0.4
+    mix = whoosh * 0.55 + gliss * 0.35 + chord * 0.85 + low + glints
+    return fade(normalize(soft(mix, 1.1), 0.82), 60, 300)
+
+
 SOUNDS = {
     "rocket_ignition": rocket_ignition,
     "rocket_launch": rocket_launch,
@@ -229,6 +346,9 @@ SOUNDS = {
     "rocket_touchdown": rocket_touchdown,
     "gate_charge": gate_charge,
     "gate_warp": gate_warp,
+    "runes_wake": runes_wake,
+    "star_rise": star_rise,
+    "star_fall": star_fall,
 }
 
 
@@ -242,8 +362,16 @@ def write_ogg(name, samples):
     return ogg
 
 
-def main():
+def main(argv):
+    every = "--all" in argv
+    named = [a for a in argv if not a.startswith("--")]
+    unknown = [n for n in named if n not in SOUNDS]
+    if unknown:
+        raise SystemExit(f"no such sound: {', '.join(unknown)} (known: {', '.join(SOUNDS)})")
     for name, fn in SOUNDS.items():
+        if not (every or name in named or not os.path.exists(os.path.join(OUT, f"{name}.ogg"))):
+            print(f"{name}: kept as it is")
+            continue
         samples = fn()
         path = write_ogg(name, samples)
         print(f"{name}: {len(samples) / SR:.2f} s, peak {np.max(np.abs(samples)):.2f}, {os.path.getsize(path) // 1024} KB")
@@ -251,10 +379,12 @@ def main():
         name: {"subtitle": f"subtitles.voyager.{name}", "sounds": [{"name": f"voyager:{name}", "stream": False}]}
         for name in SOUNDS
     }
-    with open(paths.res("assets", "voyager", "sounds.json"), "w") as f:
+    # LF on every system, as the file is in git
+    with open(paths.res("assets", "voyager", "sounds.json"), "w", newline="\n") as f:
         json.dump(sounds_json, f, indent=2)
     print("sounds.json written")
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+    main(sys.argv[1:])

@@ -2,17 +2,19 @@
 
 *A new MineColonies profession that explores the End.*
 
-> **0.4.0** - the whole expedition loop, both building looks, the research tree and the effects
-> have been play-tested in single-player and LAN games since 0.2.0. This release is also tested
-> on a headless dedicated server (NeoForge 21.1.249, MineColonies 1.1.1420); the
+> **0.4.1** (not released yet) adds a third look for the Departure Point, the **Wizard's Tower**.
+> The expedition loop, the Launchpad and the End Gate, the research tree and the effects have been
+> play-tested in single-player and LAN games since 0.2.0; everything, the tower included, is also
+> tested on a headless dedicated server (NeoForge 21.1.249, MineColonies 1.1.1420), and the
 > [changelog](docs/CHANGELOG.md) lists what was run there. Please report bugs with your
 > `logs/latest.log` (every expedition is written there with a `[Voyager]` prefix).
 
 Voyager adds one building and one job to [MineColonies](https://www.curseforge.com/minecraft/mc-mods/minecolonies):
 the **Departure Point** and the **Voyager** who works there. Every launch window the Voyager packs
-rations and supplies, walks to the departure pad, lifts off in a rocket (or is beamed away through
-an End Gate) and returns a while later with a haul from the End - end stone, chorus, purpur, ender
-pearls, shulker shells, the occasional elytra... if they return at all. Endermen, shulkers and,
+rations and supplies, walks to the departure pad, lifts off in a rocket (is beamed away through an
+End Gate, or rises over a wizard's star circle and leaves as a shooting star) and returns a while
+later with a haul from the End - end stone, chorus, purpur, ender pearls, shulker shells, the
+occasional elytra... if they return at all. Endermen, shulkers and,
 for the daring, the dragon are waiting out there.
 
 Made by **Lovkar & Claude** for NeoForge 1.21.1.
@@ -23,17 +25,18 @@ Made by **Lovkar & Claude** for NeoForge 1.21.1.
 | ![Departure through the End Gate](screenshots/endgate_departure_beam.png) | ![Launchpad level 1](screenshots/launchpad_level1_night.png) |
 | *A Voyager leaves through the End Gate - the beam carries them up* | *Level 1 Launchpad: one rocket, one gantry, one control room* |
 
-## Two looks, one building
+## Three looks, one building
 
-The bundled *Voyager* structure pack contains both looks of the Departure Point, levels 1-5:
+The bundled *Voyager* structure pack contains three looks of the Departure Point, levels 1-5:
 
 | Look | Style |
 | --- | --- |
 | **Launchpad** | A rocket on a hazard-striped pad with a control room, gantries and fuel tanks; by level 5 a three-stage rocket with boosters, a crane tower, mission control and a fuel farm |
 | **End Gate** | A ring gate of purpur and obsidian with a glowing portal film, chorus trees and an observatory; by level 5 a monumental ring with floating chorus islets |
+| **Wizard's Tower** | A medieval stone tower with a pointed roof and a study, and in its yard a star circle ringed by rune stones with candles; with every level the tower grows and the circle gets richer |
 
-Pick either in the build tool (they are alternatives of the same "Departure Point" entry). Both
-are the same building in every other respect, every level has the same footprint (so upgrades
+Pick any of them in the build tool (they are alternatives of the same "Departure Point" entry). All
+three are the same building in every other respect, every level has the same footprint (so upgrades
 never grow past the outline you placed) and the pack works next to any colony style.
 
 ## How it plays
@@ -71,6 +74,22 @@ into the sky; before they return the beam comes down again. The portal film glow
 (the building keeps invisible light blocks behind the panes - the builder never has to find any)
 and breathes End particles while a Voyager works there.
 
+### At a Wizard's Tower
+
+No rocket and no portal: the Voyager steps into the star circle in the yard. The runes wake one
+after another - the candles on the rune stones round the circle light in turn, each sending a
+stream of enchanting glyphs to the Voyager - then the Voyager rises slowly off the floor inside a
+tightening spiral of glyphs, vanishes in a burst of sparks and leaves as a shooting star that
+arcs up and away from the tower, seen from far across the colony. They come home as a falling
+star that lands in the circle: a ring of sparks runs out over the floor, and the Voyager appears
+above the circle and floats down to it.
+
+The candles round the circle are the tower's sign that someone is out there: they burn for as
+long as a Voyager of this tower is in the End and go out when the ring of sparks passes them at
+the homecoming. The building keeps them that way by itself (after a restart, an upgrade, or a
+player who lit or put one out by hand) and leaves them alone while a builder is at work there.
+As at the End Gate, both Voyagers of a Buddy System crew may be out at the same time.
+
 ### When things go wrong
 
 Not every Voyager comes home. A Voyager lost in the End gets a grave raised by the Departure
@@ -91,7 +110,7 @@ instead of it.
 - **Souvenirs** (any level, 1 completed trip in 10 by default): a keepsake named after one of
   sixteen places out in the End - a *Shard from the Hollow Spires*, a *Sprig from Chorus Reach*, a
   *Pebble from the Long Drop*. The tooltip tells the trip: who brought it home, which expedition
-  of the Departure Point it was (from the Launchpad or the End Gate, and on which colony day) and
+  of the Departure Point it was (from the Launchpad, the End Gate or the Wizard's Tower, and on which colony day) and
   what happened out there - "Fought 2 endermen and a shulker", or "A quiet crossing". Set it down
   on a shelf, a table or any block with a firm top and it stands on a little purpur stand; pick it
   up again and it is the same souvenir with the same story. An anvil can rename it - the story
