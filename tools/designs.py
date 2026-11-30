@@ -1922,14 +1922,23 @@ def star_circle(s, cx, cz, R, level, n_stones, stone_h, entry):
                 floor[(cx + sx * t, cz + sz * t)] = p["brass"]
     floor[(cx, cz)] = p["pole"]
     # the stars
-    reach = (R - (1.0 if R < 4.5 else 2.0)) - 0.3
+    reach = R - 1.4
     rods = []
     for ang, rel, lv, rod_ in WT_STARS:
         if lv > level:
             continue
         a = math.radians(ang)
-        x, z = cx + round(math.cos(a) * reach * rel), cz + round(math.sin(a) * reach * rel)
-        if floor.get((x, z)) == p["field"]:
+        fx, fz = cx + math.cos(a) * reach * rel, cz + math.sin(a) * reach * rel
+
+        def alone(c):                       # a star stands alone in the dark field
+            if floor.get(c) != p["field"] or math.hypot(c[0] - cx, c[1] - cz) < 2.0:
+                return False
+            shun = (p["brass"], p["star"]) if R >= 4.5 else (p["star"],)    # the small circle has no room
+            return not any(floor.get((c[0] + i, c[1] + j)) in shun for i in (-1, 0, 1) for j in (-1, 0, 1))
+        near = sorted(((round(fx) + i, round(fz) + j) for i in (-1, 0, 1) for j in (-1, 0, 1)),
+                      key=lambda c: math.hypot(c[0] - fx, c[1] - fz))
+        x, z = next((c for c in near if alone(c)), (None, None))
+        if x is not None:
             floor[(x, z)] = p["star"]
             if rod_ and level >= 3:
                 rods.append((x, z))
@@ -1981,6 +1990,12 @@ def star_circle(s, cx, cz, R, level, n_stones, stone_h, entry):
         if level >= 3 and s.get(x - tx, 2, z - tz) is None and floor.get((x - tx, z - tz)) == p["rim"]:
             s.set(x - tx, 2, z - tz, "minecraft:amethyst_cluster[facing=up,waterlogged=false]")
         placed.append((x, z))
+    if level >= 3:      # End accents: end rods on the rim in every other gap (never the path's)
+        for k in range(1, n_stones, 2):
+            a = entry + k * 2 * math.pi / n_stones
+            x, z = cx + round(math.cos(a) * rr), cz + round(math.sin(a) * rr)
+            if floor.get((x, z)) == p["rim"] and s.get(x, 2, z) is None:
+                s.set(x, 2, z, rod("up"))
     return placed
 
 
