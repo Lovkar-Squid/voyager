@@ -38,7 +38,7 @@ They resolve paths relative to the repository (`tools/paths.py`), read third-par
 | `build_pack.py` | the fifteen Departure Point blueprints (Launchpad, End Gate and Wizard's Tower, five levels each) + `pack.json` of the *Voyager* structure pack (`resources/blueprints/voyager/voyager/`); a blueprint whose decoded content is unchanged is left alone |
 | `gen_trips.py` | the five expedition plans (crafter recipes) and their End loot tables (`data/voyager/crafterrecipes`, `data/voyager/loot_table/recipes`) |
 | `gen_research.py` | the research tree and effects (`data/voyager/researches`) plus their lang keys |
-| `gen_sounds.py` | the six synthesized sounds (`assets/voyager/sounds/*.ogg`) and `sounds.json` |
+| `gen_sounds.py` | the nine synthesized sounds (`assets/voyager/sounds/*.ogg`) and `sounds.json` |
 | `gen_hut_model.py` | the Departure Point block model (vanilla textures only) |
 | `gen_skin.py` | the Voyager suit textures and citizen icons (heads come from MineColonies' Nether Miner textures, so this one needs the MineColonies jar) |
 | `gen_astronomer_skin.py` | the astronomer's coat textures and citizen icons (heads come from MineColonies' Student textures) |
