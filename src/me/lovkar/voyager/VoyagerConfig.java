@@ -34,6 +34,7 @@ public final class VoyagerConfig {
     public static final double DEFAULT_SOUVENIR_CHANCE = 0.10;
     public static final double DEFAULT_END_CITY_BOOK_CHANCE = 0.05;
     public static final double DEFAULT_END_MAP_CHANCE = 0.03;
+    public static final boolean DEFAULT_SHOW_WELCOME = true;
     /**
      * What an End city's library might hold: useful, ordinary enchantments. Never Mending, no other
      * treasure enchantment and no curse - a Voyager's book should be a nice find, not the best item
@@ -58,6 +59,7 @@ public final class VoyagerConfig {
     private static final ModConfigSpec.DoubleValue END_CITY_BOOK_CHANCE;
     private static final ModConfigSpec.DoubleValue END_MAP_CHANCE;
     private static final ModConfigSpec.ConfigValue<List<? extends String>> BOOK_ENCHANTMENTS;
+    private static final ModConfigSpec.BooleanValue SHOW_WELCOME;
 
     static {
         final ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -104,6 +106,13 @@ public final class VoyagerConfig {
                         "at random at a random level. Unknown ids are skipped.")
                 .defineListAllowEmpty("bookEnchantments", () -> DEFAULT_BOOK_ENCHANTMENTS, () -> "minecraft:unbreaking",
                         VoyagerConfig::isEnchantmentId);
+        builder.pop();
+
+        builder.comment("Links to the author's Discord and Patreon.").push("links");
+        SHOW_WELCOME = builder
+                .comment("One chat line with the Discord and Patreon links the first time a player joins this world; shared with",
+                        "Lovkar's other mods, so it shows once per player across all of them. false: no line.")
+                .define("showWelcome", DEFAULT_SHOW_WELCOME);
         builder.pop();
 
         SPEC = builder.build();
@@ -178,5 +187,10 @@ public final class VoyagerConfig {
     /** The enchantment ids an End-city book may carry, as written in the file (a copy; may be empty). */
     public static List<String> bookEnchantments() {
         return new ArrayList<>(read(BOOK_ENCHANTMENTS));
+    }
+
+    /** The welcome line with the links (links/Welcome). */
+    public static boolean showWelcome() {
+        return read(SHOW_WELCOME);
     }
 }

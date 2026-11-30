@@ -35,6 +35,9 @@ public class SkyStudyWindow extends AbstractModuleWindow<SkyStudyModuleView> {
     private static final ResourceLocation LAYOUT =
             ResourceLocation.fromNamespaceAndPath(Voyager.MODID, "gui/skystudy.xml");
 
+    /** The Discord / Support line (approved words, tools/check_links.py). */
+    static final String LINKS_KEY = "com.voyager.gui.study.links";
+
     private final List<SkyStudy> studies;
 
     public SkyStudyWindow(final SkyStudyModuleView view) {
@@ -53,6 +56,11 @@ public class SkyStudyWindow extends AbstractModuleWindow<SkyStudyModuleView> {
                     fillRow(studies.get(index), row);
                 }
             });
+        }
+        // the owner's decision of 20 Nov 2026: a Discord / Support line with both links, in its own pane under the list
+        final Text links = findPaneOfTypeByID("links", Text.class);
+        if (links != null) {
+            links.setText(Component.translatable(LINKS_KEY));
         }
         updateHeader();
     }
