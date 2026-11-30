@@ -10,7 +10,7 @@ LOOKS = {'launchpad': launchpad, 'endgate': endgate, 'wizardtower': wizardtower}
 
 name = sys.argv[1]
 look, level = name[:-1], name[-1:]
-if look not in LOOKS or not level.isdigit():
+if look not in LOOKS or level not in "12345" or not level:
     sys.exit(f"unknown design {name!r}: expected one of {', '.join(LOOKS)} followed by a level 1-5")
 s = LOOKS[look](int(level))
 payload = base64.b64encode(zlib.compress(s.to_render_json().encode(), 9)).decode()
