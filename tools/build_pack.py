@@ -11,6 +11,7 @@ the time it was written, so rewriting would change the bytes of every blueprint 
 """
 import gzip
 import json
+import math
 import os
 import shutil
 import sys
@@ -28,7 +29,8 @@ BUILDING_TYPE = "voyager:voyager"
 BE_TYPE = "voyager:colonybuilding"
 LOOKS = (designs.launchpad, designs.endgate, designs.wizardtower)
 OPEN_SKY = 12          # free blocks straight above the star circle's departure cell
-# One footprint for every level and every look (the union of the ten, anchors aligned): the
+# One footprint for every level and every look (fixed since the first ten designs, and the five
+# Wizard's Tower levels are drawn inside it, anchors aligned; colonies have built it): the
 # build tool outline never changes between upgrades and the builder clears the whole area
 # from level 1. Levels 1-4 are shifted so their hut block sits exactly where level 5's does.
 BOX = ((-15, 0, -16), (14, 43, 11))
@@ -148,6 +150,89 @@ def wizard_tags(s):
     return bad
 
 
+# What a colony can afford for the Wizard's Tower: blocks per level with the foundation (the plan's
+# limits for levels 1 and 5), no rare blocks, gold blocks at most a handful.
+WIZARD_BLOCKS = {1: 1800, 5: 4700}
+RARE_WORDS = ("gilded_blackstone", "froglight", "sponge", "beacon", "netherite", "diamond_block", "emerald_block")
+GOLD_BLOCKS = 4
+
+
+def wizard_materials(s, level):
+    """Problems with what a level of the Wizard's Tower costs (empty when a colony can afford it)."""
+    bad = []
+    names = [voxel.parse_state(b)[0] for b in s.blocks.values() if b != KEEP]
+    if level in WIZARD_BLOCKS and len(names) > WIZARD_BLOCKS[level]:
+        bad.append(f"{len(names)} blocks, more than the {WIZARD_BLOCKS[level]} a colony is asked for at level {level}")
+    rare = sorted({n for n in names if any(w in n for w in RARE_WORDS)})
+    if rare:
+        bad.append(f"rare blocks {rare}")
+    gold = names.count("minecraft:gold_block")
+    if gold > GOLD_BLOCKS:
+        bad.append(f"{gold} gold blocks (at most {GOLD_BLOCKS})")
+    return bad
+
+
+def wizard_circle(s, level):
+    """Problems with how the star circle of a Wizard's Tower level reads from above (empty when it
+    is a compass rose): a lapis star of eight points round the pole star, its four long points
+    longer than its four short ones; one closed thin ring of brass round the star; and every star
+    of the level's map set in the floor."""
+    bad = []
+    (cx, cy, cz), = [q for q, tags in s.tags.items() if "circle" in tags]
+
+    def name(x, z):
+        b = s.blocks.get((x, cy, z))
+        return voxel.parse_state(b)[0] if b else None
+    lapis, brass = "minecraft:lapis_block", "minecraft:waxed_cut_copper"
+
+    def run(dx, dz):
+        t = 0
+        while name(cx + dx * (t + 1), cz + dz * (t + 1)) == lapis:
+            t += 1
+        return t
+    long_ = [run(dx, dz) for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1))]
+    short = [run(dx, dz) for dx, dz in ((1, 1), (1, -1), (-1, 1), (-1, -1))]
+    if min(long_ + short) < 1 or min(long_) <= max(short):
+        bad.append(f"the compass star has not eight lapis points, four long and four short "
+                   f"(long {long_}, short {short})")
+    cells = {(x, z) for (x, y, z) in s.blocks if y == cy and abs(x - cx) <= 9 and abs(z - cz) <= 9}
+    ring = {c for c in cells if name(*c) == brass}
+    # the long points cross the ring, so where they touch it (away from the pole) they count as
+    # part of the line
+    wall = ring | {c for c in cells if name(*c) == lapis and math.hypot(c[0] - cx, c[1] - cz) >= 2.0
+                   and any((c[0] + i, c[1] + j) in ring for i in (-1, 0, 1) for j in (-1, 0, 1))}
+    # one piece: every brass block is joined to the others (no scattered tiles)
+    seen, todo = set(), [next(iter(ring))] if ring else []
+    while todo:
+        x, z = todo.pop()
+        if (x, z) in seen:
+            continue
+        seen.add((x, z))
+        todo += [(x + i, z + j) for i in (-1, 0, 1) for j in (-1, 0, 1) if (x + i, z + j) in wall]
+    if not ring or not ring <= seen:
+        bad.append(f"the brass is not one connected line ({len(ring)} blocks, {len(seen & ring)} of them joined)")
+    reach = [math.hypot(x - cx, z - cz) for x, z in ring] or [0.0]
+    if max(reach) - min(reach) > 1.0 or min(reach) < 2.0:
+        bad.append(f"the brass is not a ring round the star (from {min(reach):.1f} to {max(reach):.1f} blocks out)")
+    # closed round the star: walking out from the pole on the floor one never gets past the ring
+    far = max((math.hypot(x - cx, z - cz) for x, z in ring), default=0.0) + 1.0
+    seen, todo = set(), [(cx, cz)]
+    while todo:
+        x, z = todo.pop()
+        if (x, z) in seen or (x, z) in wall:
+            continue
+        seen.add((x, z))
+        if math.hypot(x - cx, z - cz) > far:
+            bad.append("the brass ring is open: the floor runs from the pole out past it")
+            break
+        todo += [(x + 1, z), (x - 1, z), (x, z + 1), (x, z - 1)]
+    want = sum(1 for _, lv, _ in designs.WT_STARS if lv <= level)
+    got = sum(1 for c in cells if name(*c) == "minecraft:glowstone")
+    if got != want:
+        bad.append(f"{got} glowing stars in the floor, the map of level {level} has {want}")
+    return bad
+
+
 def write_if_changed(s, path, file_name):
     """Write the blueprint, but keep the file on disk when its decoded content is the same."""
     tmp = paths.out(file_name + ".new")             # scratch, outside the pack
@@ -218,6 +303,12 @@ def main():
             if fn is designs.wizardtower:
                 for problem in wizard_tags(s):
                     print("!! tags:", s.name, problem)
+                    ok = False
+                for problem in wizard_materials(s, lv):
+                    print("!! materials:", s.name, problem)
+                    ok = False
+                for problem in wizard_circle(s, lv):
+                    print("!! star circle:", s.name, problem)
                     ok = False
             pad_ground(s)
             walk_ok, why = walkable_departure(s)
