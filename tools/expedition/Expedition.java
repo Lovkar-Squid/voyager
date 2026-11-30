@@ -32,6 +32,7 @@ import me.lovkar.voyager.colony.BuildingVoyager;
 import me.lovkar.voyager.colony.JobVoyager;
 import me.lovkar.voyager.colony.VoyagerModules;
 import me.lovkar.voyager.colony.VoyagerResearch;
+import me.lovkar.voyager.fx.Effects;
 import me.lovkar.voyager.trophy.EndPlace;
 import me.lovkar.voyager.trophy.TripStory;
 import net.minecraft.core.BlockPos;
@@ -67,7 +68,10 @@ import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.CandleBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.fml.common.Mod;
@@ -123,6 +127,14 @@ import java.util.regex.Pattern;
  *       an AI restarted below the 6 hp mark used to send them through the gate again, forever. While
  *       they travel, the probe hands the Expedition Log to a crew mate who "set off later" (Buddy
  *       System): the retreat must leave that entry alone.</li>
+ *   <li>{@code tower} - the loop's trip from a level-5 Wizard's Tower (no rocket): the candles round the
+ *       star circle light one after another in the departure show and all burn while the Voyager is away
+ *       (one snuffed by hand comes back on the next colony tick), the Voyager is lifted at least two blocks
+ *       before vanishing, comes home as a falling star (appears above the circle, ends on the floor with
+ *       gravity again), walks home, the candles are out, and the souvenir's story names the tower; at home
+ *       a candle lit by hand goes out and a Voyager left floating is set down by the colony tick;</li>
+ *   <li>{@code wounded-tower} - the wounded-gate run at the Wizard's Tower: driven back, home through the
+ *       star circle once, on the floor with gravity, the candles out.</li>
  * </ul>
  *
  * <p>Research is injected as effects (the University is not part of the test). Checks fire on edges -
@@ -134,7 +146,7 @@ import java.util.regex.Pattern;
 public class Expedition {
     private static final Logger LOGGER = LoggerFactory.getLogger("voyagerexpedition");
 
-    private enum Mode { LOOP, DRAGON, LOST, WOUNDED, WOUNDED_GATE }
+    private enum Mode { LOOP, DRAGON, LOST, WOUNDED, WOUNDED_GATE, TOWER, WOUNDED_TOWER }
 
     private enum Phase { BOOT, PASTE, PLAN, WAIT_DEPART, AWAY, WAIT_HOME, WAIT_UNLOAD, WAIT_LOST, ABSORB, VERIFY, DONE }
 
@@ -187,6 +199,10 @@ public class Expedition {
     private static final Pattern TURNS_BACK = Pattern.compile("turns back from (.+?) at ([\\d.]+) of ([\\d.]+) hp after (\\d+) blows: the next blow could take ([\\d.]+) hp");
     /** One per arrival at an End Gate (EntityAIWorkVoyager.comeHome). */
     private static final String GATE_ARRIVAL = "lights up for";
+    /** One per arrival at a Wizard's Tower (EntityAIWorkVoyager.comeHome). */
+    private static final String TOWER_ARRIVAL = "a falling star comes down over the star circle";
+    /** The tower's show must lift the Voyager at least this far off the floor before they vanish (blocks). */
+    private static final double MIN_LIFT = 2.0;
     private static final Pattern ATE = Pattern.compile("ate (\\d+) ration\\(s\\)");
     private static final Pattern HOME_WOUNDED = Pattern.compile("is home, wounded \\((\\d+) hp\\) and empty-handed");
     private static final Pattern REWOUNDED = Pattern.compile("was respawned at full health on the way home - still wounded from the retreat \\((\\d+) hp\\)");
@@ -250,6 +266,22 @@ public class Expedition {
     /** wounded-gate: the crew mate's Expedition Log entry as the probe wrote it, to compare after the retreat. */
     private String buddyLogAtStart = null;
 
+    // the Wizard's Tower: its candles in the order the building wakes them, and what the show did
+    private List<BlockPos> candles = List.of();
+    private BlockPos departurePos;
+    /** The height the Voyager's feet stand at on the star circle. */
+    private double floorY;
+    /** The tick each candle was first seen lit during the send-off. */
+    private final Map<BlockPos, Integer> litAt = new LinkedHashMap<>();
+    /** The highest the Voyager's feet were above the circle before they vanished. */
+    private double maxLift = -1.0;
+    private boolean sawNoGravity = false;
+    private int awayCandleLooks = 0;
+    private final List<String> awayCandleDark = new ArrayList<>();
+    private boolean wasCountingDown = false;
+    private Double appearedAbove = null;
+    private String settled = null;
+
     /** A log line the probe expects: looked for on every tick until it shows up or the deadline passes. */
     private record Pending(String what, Pattern pattern, int from, int deadline, Consumer<Matcher> then) {
     }
@@ -273,13 +305,15 @@ public class Expedition {
             case "lost" -> Mode.LOST;
             case "wounded" -> Mode.WOUNDED;
             case "wounded-gate" -> Mode.WOUNDED_GATE;
+            case "tower" -> Mode.TOWER;
+            case "wounded-tower" -> Mode.WOUNDED_TOWER;
             default -> null;
         };
     }
 
-    /** Permanent death off: the retreat modes, at either look. */
+    /** Permanent death off: the retreat modes, at any look. */
     private boolean wounded() {
-        return mode == Mode.WOUNDED || mode == Mode.WOUNDED_GATE;
+        return mode == Mode.WOUNDED || mode == Mode.WOUNDED_GATE || mode == Mode.WOUNDED_TOWER;
     }
 
     /** The mode runs at a level-5 End Gate instead of the Launchpad. */
@@ -287,8 +321,28 @@ public class Expedition {
         return mode == Mode.WOUNDED_GATE;
     }
 
+    /** The mode runs at a level-5 Wizard's Tower instead of the Launchpad. */
+    private boolean tower() {
+        return mode == Mode.TOWER || mode == Mode.WOUNDED_TOWER;
+    }
+
+    /** A look without a rocket: the arrival is the landing. */
+    private boolean noRocket() {
+        return gate() || tower();
+    }
+
+    /** One complete trip with every trophy sure to come home: the loop, at the Launchpad or the tower. */
+    private boolean loopLike() {
+        return mode == Mode.LOOP || mode == Mode.TOWER;
+    }
+
     private String lookName() {
-        return gate() ? "End Gate" : "Launchpad";
+        return gate() ? "End Gate" : tower() ? "Wizard's Tower" : "Launchpad";
+    }
+
+    /** The log line of one arrival at a look without a rocket. */
+    private String arrivalLine() {
+        return gate() ? GATE_ARRIVAL : TOWER_ARRIVAL;
     }
 
     /**
@@ -412,7 +466,7 @@ public class Expedition {
         if (phase == Phase.BOOT) {
             server = srv;
             if (mode == null) {
-                check("mode", false, "probe-mode.txt says '" + modeWord + "', want loop, dragon, lost, wounded or wounded-gate");
+                check("mode", false, "probe-mode.txt says '" + modeWord + "', want loop, dragon, lost, wounded, wounded-gate, tower or wounded-tower");
                 finish();
                 return;
             }
@@ -521,7 +575,8 @@ public class Expedition {
         colony.getPackageManager().getCloseSubscribers().add(owner);
         gravesBefore.addAll(colony.getGraveManager().getGraves().keySet());
 
-        final String blueprintPath = gate() ? "expedition/endgate5.blueprint" : "expedition/launchpad5.blueprint";
+        final String blueprintPath = gate() ? "expedition/endgate5.blueprint"
+                : tower() ? "expedition/wizardtower5.blueprint" : "expedition/launchpad5.blueprint";
         blueprint = StructurePacks.getBlueprint("Voyager", blueprintPath, level.registryAccess());
         check("blueprint", blueprint != null, "Voyager pack, " + blueprintPath);
         if (blueprint == null) {
@@ -566,11 +621,26 @@ public class Expedition {
             check("end gate look", building.isEndGate() && !building.getLocationsFromTag(BuildingVoyager.TAG_GATE).isEmpty(),
                     "schematic " + building.getSchematicName() + ", ring centre " + building.getLocationsFromTag(BuildingVoyager.TAG_GATE)
                             + ", departure tag at " + departure);
+        } else if (tower()) {
+            final List<BlockPos> circle = building.getLocationsFromTag(BuildingVoyager.TAG_CIRCLE);
+            check("wizard's tower look", building.getLook() == BuildingVoyager.Look.WIZARD_TOWER && building.isWizardTower()
+                            && !building.isEndGate() && !building.hasRocket() && "wizardtower".equals(building.getSchematicName())
+                            && circle.size() == 1 && departure.size() == 1 && circle.get(0).equals(departure.get(0).below()),
+                    "look " + building.getLook() + ", schematic " + building.getSchematicName() + ", circle " + circle + ", departure tag at " + departure);
+            departurePos = building.getDeparturePosition();
+            final BlockPos below = departurePos.below();
+            final VoxelShape shape = level.getBlockState(below).getCollisionShape(level, below);
+            floorY = shape.isEmpty() ? departurePos.getY() : below.getY() + shape.max(net.minecraft.core.Direction.Axis.Y);
+            candles = building.getCandlesInOrder();
+            check("candles round the circle", candles.size() >= 4 && candles.size() == building.getLocationsFromTag(BuildingVoyager.TAG_CANDLE).size()
+                            && candles.stream().allMatch(this::isCandle) && litCandles().isEmpty(),
+                    candles.size() + " tagged candle(s), unlit candle blocks: " + candles.stream().filter(this::isCandle).count()
+                            + ", lit: " + litCandles());
         } else {
             check("launchpad look", !building.isEndGate(), "schematic " + building.getSchematicName() + ", departure tag at " + departure);
         }
         check("departure tag", !departure.isEmpty(), "departure position " + building.getDeparturePosition().toShortString());
-        if (!gate()) {
+        if (!noRocket()) {
             for (final BlockPos pos : building.getLocationsFromTag(BuildingVoyager.TAG_ROCKET)) {
                 final BlockState state = level.getBlockState(pos);
                 if (!state.isAir()) {
@@ -673,7 +743,7 @@ public class Expedition {
                 VoyagerConfig.souvenirChance(), VoyagerConfig.endCityBookChance(), VoyagerConfig.endMapChance(),
                 VoyagerConfig.bookEnchantments().size());
         final String want = String.format(Locale.ROOT, "trips %d rations %d supply %.2f length %.2f dragon %.2f death %s souvenir %.2f book %.2f map %.2f books %d",
-                SEED_TRIPS, SEED_RATIONS, SEED_SUPPLY, SEED_LENGTH, mode == Mode.LOOP ? 0.0 : 1.0, !wounded(),
+                SEED_TRIPS, SEED_RATIONS, SEED_SUPPLY, SEED_LENGTH, loopLike() ? 0.0 : 1.0, !wounded(),
                 SEED_TROPHY_CHANCE, SEED_TROPHY_CHANCE, SEED_TROPHY_CHANCE, VoyagerConfig.DEFAULT_BOOK_ENCHANTMENTS.size());
         check("config", got.equals(want) && VoyagerConfig.bookEnchantments().equals(VoyagerConfig.DEFAULT_BOOK_ENCHANTMENTS),
                 "got " + got + "; want " + want + " (the default book list)");
@@ -686,13 +756,13 @@ public class Expedition {
         r.put(REACH_FOR_THE_STARS, 5.0);
         r.put(VoyagerResearch.LONG_RANGE_COMMS, 1.0);
         switch (mode) {
-            case LOOP -> r.put(VoyagerResearch.RAPID_REFIT, RAPID_REFIT);
+            case LOOP, TOWER -> r.put(VoyagerResearch.RAPID_REFIT, RAPID_REFIT);
             case DRAGON -> {
                 r.put(VoyagerResearch.DRAGON_HUNT, 1.0);
                 r.put(VoyagerResearch.RETURN_TO_SENDER, 1.0);
                 r.put(VoyagerResearch.VOID_INSURANCE, 0.5);
             }
-            case LOST, WOUNDED, WOUNDED_GATE -> {
+            case LOST, WOUNDED, WOUNDED_GATE, WOUNDED_TOWER -> {
                 r.put(VoyagerResearch.DRAGON_HUNT, 1.0);
                 r.put(VoyagerResearch.RETURN_TO_SENDER, 1.0);
             }
@@ -704,7 +774,7 @@ public class Expedition {
         final Holder<Enchantment> protection = level.registryAccess().registryOrThrow(Registries.ENCHANTMENT).getHolderOrThrow(Enchantments.PROTECTION);
         final List<ItemStack> out = new ArrayList<>();
         switch (mode) {
-            case LOOP -> {
+            case LOOP, TOWER -> {
                 out.add(new ItemStack(Items.DIAMOND_SWORD));
                 out.add(new ItemStack(Items.DIAMOND_PICKAXE));
                 out.add(new ItemStack(Items.DIAMOND_HELMET));
@@ -723,7 +793,7 @@ public class Expedition {
                     out.add(stack);
                 }
             }
-            case LOST, WOUNDED, WOUNDED_GATE -> {
+            case LOST, WOUNDED, WOUNDED_GATE, WOUNDED_TOWER -> {
                 out.add(new ItemStack(Items.DIAMOND_SWORD));
                 out.add(new ItemStack(Items.DIAMOND_PICKAXE));
                 out.add(new ItemStack(Items.IRON_HELMET));
@@ -874,6 +944,91 @@ public class Expedition {
         }
     }
 
+    // ---------------------------------------------------------------- the tower's candles
+
+    private boolean isCandle(final BlockPos pos) {
+        final BlockState state = level.getBlockState(pos);
+        return state.getBlock() instanceof CandleBlock && state.hasProperty(BlockStateProperties.LIT);
+    }
+
+    private boolean isLit(final BlockPos pos) {
+        return isCandle(pos) && level.getBlockState(pos).getValue(BlockStateProperties.LIT);
+    }
+
+    private List<String> litCandles() {
+        final List<String> out = new ArrayList<>();
+        for (final BlockPos pos : candles) {
+            if (isLit(pos)) {
+                out.add(pos.toShortString());
+            }
+        }
+        return out;
+    }
+
+    private List<String> darkCandles() {
+        final List<String> out = new ArrayList<>();
+        for (final BlockPos pos : candles) {
+            if (!isLit(pos)) {
+                out.add(pos.toShortString());
+            }
+        }
+        return out;
+    }
+
+    /** A player lights or puts out one candle by hand (as flint and steel or a splash would). */
+    private void setLitByHand(final BlockPos pos, final boolean lit) {
+        if (isCandle(pos)) {
+            level.setBlock(pos, level.getBlockState(pos).setValue(BlockStateProperties.LIT, lit), Block.UPDATE_ALL);
+        }
+    }
+
+    /**
+     * Every tick of the send-off and the trip: when each candle lights, how high the Voyager rises, and
+     * whether every candle burns while they are out there.
+     */
+    private void watchTower(final Optional<AbstractEntityCitizen> entity, final boolean travelling) {
+        if (departed && !travelStarted) {
+            for (final BlockPos pos : candles) {
+                if (!litAt.containsKey(pos) && isLit(pos)) {
+                    litAt.put(pos, tick);
+                }
+            }
+            // only the show counts: before it the Voyager may have walked up the tower's stairs
+            if (entity.isPresent() && !travelling && job.isCountingDown()) {
+                maxLift = Math.max(maxLift, entity.get().getY() - floorY);
+                sawNoGravity |= entity.get().isNoGravity();
+            }
+        }
+        final boolean inTheEnd = travelling || (job.isAway() && !job.isLanded() && travelStarted);
+        if (travelStarted && inTheEnd && !job.isCountingDown() && tick % 20 == 0) {
+            awayCandleLooks++;
+            final List<String> dark = darkCandles();
+            if (!dark.isEmpty() && awayCandleDark.size() < 5) {
+                awayCandleDark.add("t=" + tick + " dark " + dark);
+            }
+        }
+        final boolean counting = job.isCountingDown();
+        if (!counting && wasCountingDown && job.isLanded()) {
+            onSettled(entity);
+        }
+        wasCountingDown = counting;
+    }
+
+    /** The float down is over: the Voyager stands on the circle with gravity again, nothing holds them. */
+    private void onSettled(final Optional<AbstractEntityCitizen> entity) {
+        if (entity.isEmpty()) {
+            settled = "no entity";
+            check("star circle: back on the floor with gravity", false, settled);
+            return;
+        }
+        final AbstractEntityCitizen e = entity.get();
+        final double above = e.getY() - floorY;
+        settled = String.format(Locale.ROOT, "%.2f above the floor, gravity %s, lift tag %s, held by a show %s at t=%d",
+                above, !e.isNoGravity(), e.getTags().contains(Effects.LIFT_TAG), Effects.isLifted(e), tick);
+        check("star circle: back on the floor with gravity", above > -0.2 && above < 0.6 && !e.isNoGravity()
+                && !e.getTags().contains(Effects.LIFT_TAG) && !Effects.isLifted(e) && !e.isInvisible(), settled);
+    }
+
     // ---------------------------------------------------------------- the observer
 
     private void observe() {
@@ -905,6 +1060,9 @@ public class Expedition {
         }
         if (travelling && present) {
             sawEntityWhileTravelling = true;
+        }
+        if (tower()) {
+            watchTower(entity, travelling);
         }
         if (present && entityId != lastEntityId) {
             onNewEntity(entity.get());
@@ -971,7 +1129,7 @@ public class Expedition {
                 }
             }
             case WAIT_HOME -> {
-                if (secondGateArrival()) {
+                if (secondArrival()) {
                     return;
                 }
                 if (dead) {
@@ -983,7 +1141,7 @@ public class Expedition {
                 }
             }
             case WAIT_UNLOAD -> {
-                if (secondGateArrival()) {
+                if (secondArrival()) {
                     return;
                 }
                 if (tick - phaseStart >= 100 && (wounded() ? tick - phaseStart >= 200 : nothingLeftToUnload())) {
@@ -1007,16 +1165,17 @@ public class Expedition {
     /**
      * wounded-gate: a second arrival at the gate is the bug this mode is for (an AI restarted below the
      * 6 hp mark sent the Voyager through the gate again, and again): fail at once rather than at the budget.
+     * The same holds for a second falling star at the tower.
      */
-    private boolean secondGateArrival() {
-        if (!gate()) {
+    private boolean secondArrival() {
+        if (!noRocket()) {
             return false;
         }
-        final int arrivals = logs.count(GATE_ARRIVAL);
+        final int arrivals = logs.count(arrivalLine());
         if (arrivals <= 1) {
             return false;
         }
-        check("one gate arrival", false, arrivals + " arrivals at the gate by t=" + tick + ": " + diagnosis());
+        check(gate() ? "one gate arrival" : "one falling star", false, arrivals + " arrivals at the " + lookName() + " by t=" + tick + ": " + diagnosis());
         finish();
         return true;
     }
@@ -1074,6 +1233,10 @@ public class Expedition {
             checkEq("research at departure " + effect.getKey().getPath(), VoyagerResearch.strength(colony, effect.getKey()), effect.getValue());
         }
         checkEq("expedition number on the job", expeditionAtDepart, 1);
+        if (tower()) {
+            // the show starts on the tick the Voyager sets off: at most its first rune may be awake yet
+            check("candles: not all lit before the send-off", litCandles().size() <= 1, "lit at the departure " + litCandles());
+        }
         checkEq("expeditions so far on the building", soFarAtDepart, 1);
         logs.poll();
         expect("boarding line", Pattern.compile(Pattern.quote("all set - heading for the " + lookName())), 0, m -> check("boarding line", true, m.group()));
@@ -1093,14 +1256,14 @@ public class Expedition {
         final double refit = VoyagerResearch.strength(colony, VoyagerResearch.RAPID_REFIT);
         expectedTicksAway = ExpeditionRules.ticksAway(finds, refit, VoyagerConfig.tripLengthMultiplier());
         checkEq("departure line: time away", seconds, expectedTicksAway / 20);
-        if (mode == Mode.LOOP) {
+        if (loopLike()) {
             final int want = ExpeditionRules.ticksAway(finds, RAPID_REFIT, SEED_LENGTH) / 20;
             final int without = ExpeditionRules.ticksAway(finds, 0.0, SEED_LENGTH) / 20;
             check("rapid refit", finds >= 2 && seconds == want && seconds < without,
                     finds < 2 ? "only " + finds + " find(s): the floor hides the refit" :
                             seconds + " s with Rapid Refit " + RAPID_REFIT + ", formula " + want + " s, " + without + " s without it");
         }
-        if (mode != Mode.LOOP) {
+        if (!loopLike()) {
             check("dragon on the itinerary", roll.contains("fight vs " + named(EntityType.ENDER_DRAGON)), "expedition roll: " + roll);
         }
     }
@@ -1108,6 +1271,9 @@ public class Expedition {
     private void onTravelStart() {
         travelStarted = true;
         say("travelling from t=" + tick);
+        if (tower()) {
+            towerAtTravelStart();
+        }
         if (mode == Mode.LOST) {
             // the deadly setup: nothing to fight with, nothing to wear, nothing to eat - and a marker
             final InventoryCitizen inv = citizen.getInventory();
@@ -1145,13 +1311,42 @@ public class Expedition {
             }
             final boolean clean = packStacks().stream().noneMatch(st -> st.getFoodProperties(null) != null);
             check("rations taken before the respawn", clean, food + " ration(s) taken, the gear stays: " + counts(packStacks()));
-            if (gate()) {
+            if (noRocket()) {
                 handLogToBuddy();
             }
         } else if (mode == Mode.DRAGON) {
             final boolean gold = InventoryUtils.addItemStackToItemHandler(citizen.getInventory(), new ItemStack(Items.GOLD_INGOT, GOLD));
             check("gold marker", gold, GOLD + " gold ingots in the pack while travelling");
         }
+    }
+
+    /**
+     * The Voyager has just vanished into the shooting star: every candle burns, they lit one after another
+     * round the circle, the Voyager rose high enough. Then a player snuffs one by hand: the colony tick must
+     * light it again while the Voyager is away.
+     */
+    private void towerAtTravelStart() {
+        final List<String> dark = darkCandles();
+        check("candles: all lit by the send-off", dark.isEmpty(), dark.isEmpty() ? candles.size() + " candle(s) burn at t=" + tick : "dark " + dark);
+        final List<Integer> ticks = new ArrayList<>();
+        for (final BlockPos pos : candles) {
+            ticks.add(litAt.getOrDefault(pos, -1));
+        }
+        boolean inOrder = !ticks.contains(-1);
+        for (int i = 1; i < ticks.size() && inOrder; i++) {
+            inOrder = ticks.get(i) > ticks.get(i - 1);
+        }
+        check("candles: lit one after another round the circle", inOrder && ticks.size() >= 4,
+                "first lit at ticks " + ticks + " (in the building's order round the circle)");
+        check("lifted before vanishing", maxLift >= MIN_LIFT && sawNoGravity,
+                String.format(Locale.ROOT, "the feet rose %.2f blocks above the circle (want %.1f), no gravity seen %s", maxLift, MIN_LIFT, sawNoGravity));
+        final Optional<AbstractEntityCitizen> gone = liveEntity();
+        check("vanished: nobody left floating", gone.isEmpty(), gone.isEmpty() ? "no entity while travelling"
+                : "entity " + gone.get().getId() + " still present, gravity " + !gone.get().isNoGravity());
+        final BlockPos snuffed = candles.get(candles.size() - 1);
+        setLitByHand(snuffed, false);
+        building.onColonyTick(colony);
+        check("colony tick lights a candle put out by hand while away", isLit(snuffed), snuffed.toShortString() + " lit " + isLit(snuffed));
     }
 
     private void onTravelEnd() {
@@ -1391,7 +1586,7 @@ public class Expedition {
     private void checkLogAfterRetreat() {
         final ExpeditionLog log = expeditionLog();
         final String now = describeLog(log);
-        if (gate()) {
+        if (noRocket()) {
             checkEq("crew mate's expedition log untouched by the retreat", now, buddyLogAtStart);
             return;
         }
@@ -1411,11 +1606,19 @@ public class Expedition {
         say("stepped out of the " + lookName() + " at t=" + tick + " (landed mark, " + steppedOut + " time(s))"
                 + (entity.isPresent() ? ", " + entity.get().getHealth() + "/" + entity.get().getMaxHealth() + " hp" : ""));
         jobRoundTrip("landed");
-        if (!gate()) {
+        if (tower()) {
+            appearedAbove = entity.isPresent() ? entity.get().getY() - floorY : null;
+            check("star circle: appears above the circle", entity.isPresent() && appearedAbove >= MIN_LIFT && !entity.get().isInvisible()
+                            && entity.get().isNoGravity(),
+                    entity.isEmpty() ? "no entity" : String.format(Locale.ROOT, "%.2f blocks above the floor, %s, gravity %s",
+                            appearedAbove, entity.get().isInvisible() ? "invisible" : "visible", !entity.get().isNoGravity()));
+        }
+        if (!(gate() || mode == Mode.WOUNDED_TOWER)) {
             return;
         }
+        final String arrival = gate() ? "gate arrival" : "star circle arrival";
         if (entity.isEmpty()) {
-            check("gate arrival: wounded", false, "no entity at the arrival");
+            check(arrival + ": wounded", false, "no entity at the arrival");
             return;
         }
         // as at the landing: the mod steps the Voyager out at the wounded value, the probe only reads it,
@@ -1424,10 +1627,10 @@ public class Expedition {
         final float wounded = ExpeditionRules.woundedHealth(entity.get().getMaxHealth());
         healthAtLanding = h;
         landedLow = h < HURT_MARK;
-        check("gate arrival: wounded", h >= wounded - 0.01f && h <= wounded + 1.01f && !entity.get().isInvisible(),
+        check(arrival + ": wounded", h >= wounded - 0.01f && h <= wounded + 1.01f && !entity.get().isInvisible(),
                 h + " of " + entity.get().getMaxHealth() + " hp at t=" + tick + ", the wounded value is " + wounded
                         + ", " + (entity.get().isInvisible() ? "invisible" : "visible"));
-        expect("gate arrival: wounded line", STEPS_OUT, 0, m -> check("gate arrival: wounded line",
+        expect(arrival + ": wounded line", STEPS_OUT, 0, m -> check(arrival + ": wounded line",
                 Math.abs(Float.parseFloat(m.group(1)) - wounded) < 0.01f, m.group() + " (the wounded value is " + wounded + ")"));
     }
 
@@ -1490,13 +1693,18 @@ public class Expedition {
         checkEq("home: trips completed", stat(BuildingVoyager.STAT_TRIPS_COMPLETED), wounded() ? 0 : 1);
         // the walk is over: the next trip must not start out "landed"
         check("home: landed mark cleared", !job.isLanded(), "landed " + job.isLanded() + ", stepped out " + steppedOut + " time(s)");
+        if (tower()) {
+            check("home: walked with gravity", entity.isPresent() && !entity.get().isNoGravity() && !entity.get().getTags().contains(Effects.LIFT_TAG),
+                    entity.isEmpty() ? "no entity" : "gravity " + !entity.get().isNoGravity() + ", lift tag " + entity.get().getTags().contains(Effects.LIFT_TAG));
+            check("home: candles out", litCandles().isEmpty(), "lit " + litCandles());
+        }
     }
 
     private void onDeath() {
         dead = true;
         deathTick = tick;
         say("the Voyager is no longer a citizen of the colony at t=" + tick);
-        if (mode == Mode.LOOP || wounded()) {
+        if (loopLike() || wounded()) {
             check("survived", false, "the Voyager died in mode " + modeWord);
         }
     }
@@ -1573,7 +1781,11 @@ public class Expedition {
             case LOOP -> verifyLoop();
             case DRAGON -> verifyDragon();
             case LOST -> verifyLost();
-            case WOUNDED, WOUNDED_GATE -> verifyWounded();
+            case WOUNDED, WOUNDED_GATE, WOUNDED_TOWER -> verifyWounded();
+            case TOWER -> verifyLoop();
+        }
+        if (tower()) {
+            verifyTower();
         }
         if (!pending.isEmpty()) {
             for (final Pending p : pending) {
@@ -1586,6 +1798,12 @@ public class Expedition {
     private void verifyAwayAndBack() {
         check("away: no entity while travelling", travelStarted && !sawEntityWhileTravelling, "travelling seen " + travelStarted);
         check("away: back in the world out of sight", sawInvisibleAway, "present and invisible while away after the travel");
+        if (noRocket()) {
+            checkEq("no rocket at the " + lookName(), logs.count("rocket coming in to land at") + "/" + liftedOff + "/" + landed, "0/false/false");
+            check("stepped out once (the landed mark)", steppedOut == 1 && logs.count(arrivalLine()) == 1,
+                    steppedOut + " time(s), at t=" + steppedOutTick + ", " + logs.count(arrivalLine()) + " arrival line(s)");
+            return;
+        }
         check("rocket lifted off and landed", liftedOff && landed && landingTick > liftOffTick, "lift-off t=" + liftOffTick + ", landing t=" + landingTick);
         check("stepped out once (the landed mark)", steppedOut == 1 && steppedOutTick >= landingTick, steppedOut + " time(s), at t=" + steppedOutTick);
     }
@@ -1629,7 +1847,7 @@ public class Expedition {
             final ItemStack souvenir = souvenirs.get(0);
             final TripStory story = souvenir.get(Voyager.TRIP_STORY.get());
             check("souvenir story", story != null && story.voyager().equals(citizen.getName()) && story.expedition() == 1
-                            && TripStory.LOOK_LAUNCHPAD.equals(story.look()) && !EndPlace.DRAGONS_WAKE.id().equals(story.place())
+                            && storyLook().equals(story.look()) && !EndPlace.DRAGONS_WAKE.id().equals(story.place())
                             && EndPlace.byId(story.place()) != null && fights(story).equals(tallyNow),
                     story == null ? "no story" : "place " + story.place() + ", by " + story.voyager() + ", expedition " + story.expedition()
                             + ", look " + story.look() + ", day " + story.day() + ", fights " + fights(story) + " (tally " + tallyNow + ")");
@@ -1673,6 +1891,42 @@ public class Expedition {
         } catch (final Throwable t) {
             check("building NBT round trip: expedition counter", false, simpleName(t) + ": " + t.getMessage());
         }
+    }
+
+    /** The look a trophy's story must name for this mode. */
+    private String storyLook() {
+        return gate() ? TripStory.LOOK_END_GATE : tower() ? TripStory.LOOK_WIZARD_TOWER : TripStory.LOOK_LAUNCHPAD;
+    }
+
+    /**
+     * The Wizard's Tower, after the trip: the candles burned all the way, the falling star came once, the
+     * Voyager stood on the floor with gravity when it was over, and the candles are out. Then the colony
+     * tick's repairs at home: a candle a player lit by hand goes out again, and a Voyager a show left
+     * floating (the lift tag saved with them, no show holding them - as after a restart) is set down.
+     */
+    private void verifyTower() {
+        check("candles: all burned while away", awayCandleLooks > 0 && awayCandleDark.isEmpty(),
+                awayCandleLooks + " look(s) while away" + (awayCandleDark.isEmpty() ? ", never a dark one" : ", " + awayCandleDark));
+        checkEq("one falling star", logs.count(TOWER_ARRIVAL), 1);
+        check("star circle: appeared above, settled on the floor", appearedAbove != null && settled != null,
+                "appeared " + appearedAbove + " above the floor; settled: " + settled);
+        check("candles out after the homecoming", litCandles().isEmpty(), "lit " + litCandles());
+        final Optional<AbstractEntityCitizen> entity = liveEntity();
+        if (entity.isEmpty()) {
+            check("tower repairs at home", false, "no entity");
+            return;
+        }
+        final BlockPos lit = candles.get(0);
+        setLitByHand(lit, true);
+        final boolean litByHand = isLit(lit);
+        building.onColonyTick(colony);
+        check("colony tick puts out a candle lit by hand at home", litByHand && !isLit(lit), lit.toShortString() + " lit by hand " + litByHand + ", lit after the tick " + isLit(lit));
+        final AbstractEntityCitizen e = entity.get();
+        e.addTag(Effects.LIFT_TAG);
+        e.setNoGravity(true);
+        building.onColonyTick(colony);
+        check("colony tick sets down a Voyager left floating", !e.isNoGravity() && !e.getTags().contains(Effects.LIFT_TAG),
+                "gravity " + !e.isNoGravity() + ", lift tag " + e.getTags().contains(Effects.LIFT_TAG));
     }
 
     private Map<String, Integer> fights(final TripStory story) {
@@ -1870,12 +2124,13 @@ public class Expedition {
         final long trophies = hutAndPack().stream().filter(this::isTrophy).count();
         checkEq("no trophies for a retreat", trophies, 0L);
         expeditionLogTrophies(0, 0, 0);
-        if (gate()) {
-            final int arrivals = logs.count(GATE_ARRIVAL);
-            checkEq("no rocket at a gate", logs.count("rocket coming in to land at") + "/" + liftedOff + "/" + landed, "0/false/false");
-            check("one gate arrival, home on foot below the hurt mark", landedLow && home && arrivals == 1 && steppedOut == 1,
+        if (noRocket()) {
+            final int arrivals = logs.count(arrivalLine());
+            checkEq(gate() ? "no rocket at a gate" : "no rocket at a tower", logs.count("rocket coming in to land at") + "/" + liftedOff + "/" + landed, "0/false/false");
+            check(gate() ? "one gate arrival, home on foot below the hurt mark" : "one falling star, home on foot below the hurt mark",
+                    landedLow && home && arrivals == 1 && steppedOut == 1,
                     "stepped out at " + healthAtLanding + " hp (below " + HURT_MARK + ": " + landedLow + "), home " + home + ", " + arrivals
-                            + " gate arrival(s), landed mark " + steppedOut + " time(s)");
+                            + (gate() ? " gate arrival(s)" : " falling star(s)") + ", landed mark " + steppedOut + " time(s)");
         } else {
             check("rocket back", landed && !building.isRocketAway(), "landing t=" + landingTick);
             final int landings = logs.count("rocket coming in to land at");
