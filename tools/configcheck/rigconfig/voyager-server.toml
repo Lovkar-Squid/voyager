@@ -14,3 +14,6 @@
 	endCityBookChance = 0.25
 	endMapChance = 0.2
 	bookEnchantments = ["minecraft:sharpness", "minecraft:unbreaking", "minecraft:silk_touch"]
+
+[links]
+	showWelcome = false

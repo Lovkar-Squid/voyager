@@ -234,6 +234,7 @@ to every player who joins. The defaults of the `expeditions` section play exactl
 | `rewards.endCityBookChance` | 0.05 | 0-1 | chance per completed level-5 expedition of an End-city enchanted book |
 | `rewards.endMapChance` | 0.03 | 0-1 | chance per completed level-5 expedition of a hand-drawn map of the End |
 | `rewards.bookEnchantments` | 16 ordinary enchantments | any enchantment ids | what an End-city book can carry: protection, fire_protection, blast_protection, projectile_protection, feather_falling, respiration, depth_strider, unbreaking, efficiency, fortune, silk_touch, sharpness, smite, looting, power and punch (all `minecraft:`); no Mending, no curse. An id that names no enchantment in the world is left out, with one warning in the log |
+| `links.showWelcome` | true | true / false | one chat line with the author's [Discord](https://discord.gg/BVztrTtXFu) and [Patreon](https://www.patreon.com/cw/Lovkar) links the first time a player joins; shared with the author's other mods, so a player sees it once across all of them; `false`: no line |
 
 The supply *list* of an expedition is not in the config: it is the datapack recipes
 `data/voyager/crafterrecipes/voyager/trip1.json` to `trip5.json` (one per building level). To change
