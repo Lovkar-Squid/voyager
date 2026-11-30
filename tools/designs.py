@@ -1087,48 +1087,51 @@ def endgate_5():
 
 
 # ================================================================ WIZARD'S TOWER
-# A medieval stone tower with a pointed roof, the study (the hut block) on its ground floor and
-# its door in the south face; north-east of it the star circle: a round floor laid as a star map,
-# ringed by standing rune stones that each carry a candle. Not a portal: nothing stands on edge
-# over the circle and nothing spans it - the sky above its centre stays open, because that is
-# where the Voyager rises and leaves as a shooting star. Levels 1-2 are overworld stone and
-# timber; from level 3 a few End materials appear as accents (end rods, end stone bricks).
-WT_LOW = {
-    "plinth": "minecraft:stone_brick_stairs",
-    "plinth2": "minecraft:cobblestone_stairs",
-    "corbel": "minecraft:stone_brick_stairs",
-    "ground": "minecraft:stone_bricks",
-    "floor": "minecraft:spruce_planks",
-    "timber": "minecraft:spruce_planks",
+# A round stone tower in a walled garden: the study (the hut block) on its ground floor, a porch
+# over the south door, a second door in the north wall that opens on the star circle, and a teal
+# witch's hat of warped planks with a dark timber eave. North-east of it lies the star circle: a
+# round floor of dark stone in clean rings with a compass star of lapis and brass (waxed cut
+# copper) and a few glowing stars set flush in it, ringed by rough standing stones that each carry
+# a candle. Not a portal: nothing stands on edge over the circle and nothing spans it - the sky
+# above its centre stays open, because that is where the Voyager rises and leaves as a shooting
+# star. The whole look grows with the level: a hedge wizard's two-storey tower at level 1, the
+# jettied timber storey at 2, the balcony with its brass telescope, dormers and the alchemy shed at
+# 3, the stair turret with its bridge and an oriel at 4, and at 5 the showpiece with the library
+# wing and the observation deck. Levels 1-2 are overworld materials only; from level 3 a few End
+# accents appear (end rods among the stars of the circle, a purpur tile in the shed).
+WT_P = {
+    "roof": "minecraft:warped_planks",
+    "roof_stairs": "minecraft:warped_stairs",
+    "roof_slab": "minecraft:warped_slab",
+    "eave": "minecraft:dark_oak_planks",
+    "eave_stairs": "minecraft:dark_oak_stairs",
+    "eave_slab": "minecraft:dark_oak_slab",
     "post": "minecraft:stripped_dark_oak_log[axis=y]",
-    "plaster": "minecraft:calcite",
-    "fence": "minecraft:spruce_fence",
+    "beam": "minecraft:dark_oak_planks",
+    "infill": "minecraft:calcite",
+    "floor": "minecraft:spruce_planks",
+    "fence": "minecraft:dark_oak_fence",
     "door": "minecraft:spruce_door",
-    "hood": "minecraft:spruce_stairs",
-    "roof": "minecraft:deepslate_tiles",
-    "roof_stairs": "minecraft:deepslate_tile_stairs",
-    "map": "minecraft:deepslate_tiles",
-    "map2": "minecraft:deepslate_bricks",
-    "map3": "minecraft:cracked_deepslate_tiles",
-    "line": "minecraft:diorite",
-    "star": "minecraft:sea_lantern",
-    "menhir": "minecraft:tuff",
-    "menhir2": "minecraft:polished_tuff",
-    "rune": "minecraft:chiseled_tuff",
-    "foot": "minecraft:mossy_cobblestone",
-    "cap": "minecraft:tuff_bricks",
-    "rim_accent": "minecraft:mossy_cobblestone",
-    "finial": "minecraft:amethyst_cluster[facing=up,waterlogged=false]",
-    "path": "minecraft:stone_bricks",
+    "shutter": "minecraft:spruce_trapdoor",
+    "trim": "minecraft:stone_brick_stairs",
+    "sill": "minecraft:stone_brick_slab",
+    "plinth": "minecraft:cobblestone_stairs",
+    "plinth2": "minecraft:mossy_cobblestone_stairs",
+    "lawn": "minecraft:grass_block[snowy=false]",
+    "soil": "minecraft:coarse_dirt",
+    "rim": "minecraft:deepslate_tiles",
+    "field": "minecraft:polished_blackstone",
+    "brass": "minecraft:waxed_cut_copper",
+    "blue": "minecraft:lapis_block",
+    "star": "minecraft:glowstone",
+    "pole": "minecraft:sea_lantern",
 }
-WT_HI = dict(WT_LOW, **{
-    "cap": "minecraft:chiseled_tuff_bricks",
-    "rim_accent": "minecraft:end_stone_bricks",
-    "finial": "minecraft:end_rod[facing=up]",
-})
 WT_PITCH = 5            # one storey: a floor and four blocks of room
 CANDLE_UNLIT = "minecraft:candle[candles=3,lit=false,waterlogged=false]"   # the code lights these
 CANDLE_DECOR = "minecraft:candle[candles={n},lit=true,waterlogged=false]"
+CHAIN = "minecraft:chain[axis=y,waterlogged=false]"
+DIRS = {"north": (0, -1), "east": (1, 0), "south": (0, 1), "west": (-1, 0)}
+OPPOSITE = {"north": "south", "south": "north", "east": "west", "west": "east"}
 
 
 def _noise(x, y, z, salt=0):
@@ -1140,17 +1143,28 @@ def _noise(x, y, z, salt=0):
     return ((h >> 16) ^ h) % 100
 
 
-def _old_stone(x, y, z, moss=10, crack=12):
+def _stone(x, y, z):
+    """The tower's wall: stone bricks with a sparing mix of mossy, cracked and tuff bricks
+    (texture, not noise), the moss thicker near the ground."""
     v = _noise(x, y, z)
+    moss = 12 if y < 6 else 5
     if v < moss:
         return "minecraft:mossy_stone_bricks"
-    if v < moss + crack:
+    if v < moss + 6:
         return "minecraft:cracked_stone_bricks"
+    if v < moss + 9:
+        return "minecraft:tuff_bricks"
     return "minecraft:stone_bricks"
 
 
 def _cobble(x, y, z):
-    return "minecraft:mossy_cobblestone" if _noise(x, y, z, 3) < 35 else "minecraft:cobblestone"
+    return "minecraft:mossy_cobblestone" if _noise(x, y, z, 3) < 40 else "minecraft:cobblestone"
+
+
+def _paving(x, z):
+    v = _noise(x, 1, z, 2)
+    return ("minecraft:mossy_stone_bricks" if v < 22 else "minecraft:cracked_stone_bricks" if v < 32
+            else "minecraft:cobblestone" if v < 45 else "minecraft:stone_bricks")
 
 
 def _ring(cx, cz, r, inner):
@@ -1175,449 +1189,1095 @@ def _line(x0, z0, x1, z1):
     return [(round(x0 + (x1 - x0) * i / n), round(z0 + (z1 - z0) * i / n)) for i in range(n + 1)] if n else [(x0, z0)]
 
 
-def _pane(*dirs):
-    return connected("minecraft:glass_pane", *dirs)
-
-
 def _piers(cx, cz, r):
-    """The eight ring cells at the compass points (posts of a timber frame, piers of an arcade)."""
+    """The eight ring cells at the compass points (posts of a timber frame)."""
     return {(cx + round(math.cos(a * math.pi / 4) * (r - 0.5)), cz + round(math.sin(a * math.pi / 4) * (r - 0.5)))
             for a in range(8)}
 
 
-def connect_fences(s):
-    """Join every wooden fence to the fences and full blocks next to it."""
+def _perp(d):
+    return "east" if d in ("north", "south") else "south"
+
+
+def _trapdoor(facing, open_=True, half="bottom"):
+    return (f"{WT_P['shutter']}[facing={facing},half={half},open={'true' if open_ else 'false'},"
+            f"powered=false,waterlogged=false]")
+
+
+# ---------------------------------------------------------------- finishing passes
+_NOT_FULL = ("_stairs", "_slab", "_wall", "_fence", "_pane", "iron_bars", "candle", "ladder", "lantern", "_door",
+             "trapdoor", "end_rod", "chain", "lectern", "enchanting", "cauldron", "brewing", "amethyst_cluster",
+             "lightning_rod", "potted", "flower_pot", "carpet", "vine", "leaves", "fern", "berry", "mushroom",
+             "flower", "allium", "bluet", "lily", "campfire", "rack", "blockhut", "pumpkin", "_button", "torch")
+
+
+def _full(b):
+    if not b:
+        return False
+    name = b.split("[")[0]
+    return not any(w in name for w in _NOT_FULL)
+
+
+def _stair_props(b):
+    name, rest = b.split("[", 1)
+    props = dict(kv.split("=") for kv in rest[:-1].split(","))
+    return name, props
+
+
+def shape_stairs(s):
+    """Give every stair the corner shape Minecraft gives it next to its neighbours, so roofs and
+    corbel rings turn their corners cleanly (the game would reshape them on the first update)."""
+    stairs_at = {p: _stair_props(b) for p, b in s.blocks.items() if b.split("[")[0].endswith("_stairs")}
+    cw = {"north": "east", "east": "south", "south": "west", "west": "north"}
+    ccw = {v: k for k, v in cw.items()}
+    for (x, y, z), (name, pr) in stairs_at.items():
+        f, half = pr["facing"], pr["half"]
+
+        def nb(direction):
+            dx, dz = DIRS[direction]
+            return stairs_at.get((x + dx, y, z + dz))
+
+        def can_take(direction):
+            o = nb(direction)
+            return o is None or o[1]["facing"] != f or o[1]["half"] != half
+        shape = "straight"
+        front = nb(f)
+        back = nb(OPPOSITE[f])
+        if front and front[1]["half"] == half and front[1]["facing"] not in (f, OPPOSITE[f]) \
+                and can_take(OPPOSITE[front[1]["facing"]]):
+            shape = "outer_left" if front[1]["facing"] == ccw[f] else "outer_right"
+        elif back and back[1]["half"] == half and back[1]["facing"] not in (f, OPPOSITE[f]) \
+                and can_take(back[1]["facing"]):
+            shape = "inner_left" if back[1]["facing"] == ccw[f] else "inner_right"
+        s.blocks[(x, y, z)] = f"{name}[facing={f},half={half},shape={shape},waterlogged=false]"
+
+
+def connect_all(s):
+    """Join fences, walls and panes to their neighbours the way the game draws them."""
     for (x, y, z), b in list(s.blocks.items()):
         name = b.split("[")[0]
-        if not name.endswith("_fence"):
+        kind = ("fence" if name.endswith("_fence") else "wall" if name.endswith("_wall")
+                else "pane" if name.endswith("_pane") else None)
+        if kind is None:
             continue
-        dirs = []
-        for d, (dx, dz) in (("north", (0, -1)), ("south", (0, 1)), ("west", (-1, 0)), ("east", (1, 0))):
-            n = (s.get(x + dx, y, z + dz) or "").split("[")[0]
-            if n.endswith("_fence") or n in ("minecraft:stone_bricks", "minecraft:spruce_planks",
-                                             "minecraft:mossy_stone_bricks", "minecraft:cracked_stone_bricks"):
-                dirs.append(d)
-        s.set(x, y, z, connected(name, *dirs))
+        sides = {}
+        for d, (dx, dz) in DIRS.items():
+            o = s.get(x + dx, y, z + dz)
+            oname = (o or "").split("[")[0]
+            if kind == "fence":
+                ok = oname.endswith("_fence") or oname.endswith("_fence_gate") or _full(o)
+            elif kind == "wall":
+                ok = oname.endswith("_wall") or oname.endswith("_fence_gate") or oname.endswith("_pane") or _full(o)
+            else:
+                ok = oname.endswith("_pane") or oname.endswith("_wall") or _full(o)
+            sides[d] = ok
+        if kind == "wall":
+            straight = (sides["north"] and sides["south"] and not sides["east"] and not sides["west"]) or \
+                       (sides["east"] and sides["west"] and not sides["north"] and not sides["south"])
+            up = not straight or s.get(x, y + 1, z) is not None
+            props = {d: ("low" if v else "none") for d, v in sides.items()}
+            props["up"] = "true" if up else "false"
+            props["waterlogged"] = "false"
+            s.blocks[(x, y, z)] = name + "[" + ",".join(f"{k}={v}" for k, v in sorted(props.items())) + "]"
+        else:
+            s.blocks[(x, y, z)] = connected(name, *[d for d, v in sides.items() if v])
 
 
-def wt_roof(s, p, cx, cz, y, R, level):
-    """A hollow pointed roof shingled with stairs: it flares at the eave, climbs one block in for
-    every two up and sharpens toward the tip, where a finial stands. Returns the lowest block of
-    the spike's solid core (a lantern can hang from it into the room below)."""
-    rr = R
+# ---------------------------------------------------------------- the hat
+def wt_hat(s, cx, cz, top, rt, H, lean=(0.0, 0.0), brim=2.0, finial=True, eave_lanterns=0):
+    """A witch's hat of warped planks on a ring wall of radius `rt` whose top course is `top`:
+    a dark timber eave on corbels under a flat brim `brim` blocks wide, then a steep concave cone -
+    wide at the brim, quickly narrowing, then a long thin point that leans by `lean` (dx, dz) at
+    the tip - and a finial of amethyst and a lightning rod. Hollow inside, so the top room rises
+    into it. Returns the y of the lowest solid block of the point (a chain can hang from it)."""
+    p = WT_P
+    for x, z in _ring(cx, cz, rt + 1.0, rt):            # corbels under the eave
+        s.set(x, top, z, stairs(p["eave_stairs"], _toward(cx, cz, x, z), "top"))
+    for x, z in _ring(cx, cz, rt + brim, rt + 1.0):     # the eave board
+        s.set(x, top, z, slab(p["eave_slab"], "top"))
+    # the radius of every layer: the brim, then a concave curve down to a needle
+    r1 = rt - 0.8                       # the cone starts inside the wall: a flat brim round it
+    radii = [rt + brim]
+    for h in range(1, H + 1):
+        t = (h - 1) / max(1, H - 1)
+        radii.append(0.45 + (r1 - 0.45) * (1.0 - t) ** 1.55)
+    radii.append(0.0)
+
+    def centre(h):
+        k = max(0.0, (h - 0.45 * H) / (0.55 * H)) ** 2.0
+        return cx + lean[0] * k, cz + lean[1] * k
     core = None
-    while rr > 0.8:
-        step = 0.8 if rr == R else 0.4 if rr > 2.6 else 0.26
-        nxt = rr - step
-        for x, z in _ring(cx, cz, rr, rr - max(1.15 if rr > 2.6 else 1.6, step + 0.6)):
-            exposed = math.hypot(x - cx, z - cz) > nxt
-            s.set(x, y, z, stairs(p["roof_stairs"], _toward(cx, cz, x, z)) if exposed else p["roof"])
-        if rr < 2.0:
-            s.set(cx, y, cz, p["roof"])                # the spike's core
+    for h in range(H + 1):
+        y = top + 1 + h
+        ox, oz = centre(h)
+        nx, nz = centre(h + 1)
+        rr, nxt = radii[h], radii[h + 1]
+        shift = math.hypot(nx - ox, nz - oz)
+        inner = min(rr - 1.3, nxt - 1.0 - shift)
+        cells = _ring(ox, oz, max(rr, 0.5), inner) or [(round(ox), round(oz))]
+        for x, z in cells:
+            e = math.hypot(x - nx, z - nz) - nxt
+            if rr <= 1.0 or e <= 0.1:
+                b = p["roof"]
+            elif e > 1.1:
+                b = slab(p["roof_slab"])
+            else:
+                b = stairs(p["roof_stairs"], _toward(ox, oz, x, z))
+            s.set(x, y, z, b)
+        if rr < 1.6:
             core = y if core is None else core
-        y += 1
-        rr = nxt
-    s.set(cx, y, cz, p["roof"])
-    s.set(cx, y + 1, cz, wall_post("minecraft:stone_brick_wall"))
-    s.set(cx, y + 2, cz, p["finial"])
-    return core if core is not None else y
+            s.set(round(ox), y, round(oz), p["roof"])
+        if (round(nx), round(nz)) != (round(ox), round(oz)) and h < H:
+            s.set(round(nx), y, round(nz), p["roof"])          # the point steps aside: keep it joined
+    tx, tz = (round(v) for v in centre(H))
+    ty = top + 1 + H
+    s.set(tx, ty, tz, p["roof"])
+    if finial == "rod":
+        s.set(tx, ty + 1, tz, "minecraft:lightning_rod[facing=up,powered=false,waterlogged=false]")
+    elif finial:
+        s.set(tx, ty + 1, tz, "minecraft:amethyst_block")
+        s.set(tx, ty + 2, tz, "minecraft:lightning_rod[facing=up,powered=false,waterlogged=false]")
+    # lanterns on chains under the eave
+    for k in range(eave_lanterns):
+        a = math.pi / 4 + k * 2 * math.pi / eave_lanterns
+        x, z = cx + round(math.cos(a) * (rt + 1.2)), cz + round(math.sin(a) * (rt + 1.2))
+        if s.get(x, top, z) and s.get(x, top - 1, z) is None and s.get(x, top - 2, z) is None:
+            s.set(x, top - 1, z, CHAIN)
+            s.set(x, top - 2, z, lantern(hanging=True))
+    return core if core is not None else ty
 
 
-def wt_tower(s, p, cx, cz, r, storeys, level, west_ladder=True, east_door=False, jetty=True):
-    """The round tower: weathered stone brick walls on a cobble base course and a battered plinth,
-    corbelled string courses, spruce floors and glass slit windows under a flared, pointed roof.
-    With `jetty` the top storey is jettied out on corbels and timber-framed (dark posts, pale
-    plaster). Returns (top, floor heights): `top` is the eave course."""
-    if storeys < 2:
-        raise ValueError("a tower needs at least two storeys")
+def wt_dormer(s, cx, cz, top, rt, d):
+    """A gabled dormer window in the hat, facing `d`."""
+    p = WT_P
+    (dx, dz), pp = DIRS[d], _perp(d)
+    px, pz = DIRS[pp]
+    k0 = int(rt) + 1
+    for k in range(int(rt) - 2, k0 + 1):
+        bx, bz = cx + dx * k, cz + dz * k
+        front = k == k0
+        for o in (-1, 0, 1):
+            x, z = bx + px * o, bz + pz * o
+            for y in (top + 1, top + 2):
+                if o == 0:
+                    s.set(x, y, z, connected("minecraft:glass_pane", pp, OPPOSITE[pp]) if front else None)
+                else:
+                    s.set(x, y, z, p["post"] if front else p["roof"])
+            if o == 0:
+                s.set(x, top + 3, z, p["roof"])
+                s.set(x, top + 4, z, slab(p["roof_slab"]))
+            else:
+                face = OPPOSITE[pp] if o > 0 else pp
+                s.set(x, top + 3, z, stairs(p["roof_stairs"], face))
+    s.set(cx + dx * (k0 + 1), top + 1, cz + dz * (k0 + 1), slab(p["eave_slab"], "top"))
+
+
+# ---------------------------------------------------------------- the tower
+def wt_tower(s, cx, cz, r, storeys, level, jetty, skip=(), study_glass=("blue", "yellow")):
+    """The round tower: a cobble base course on a battered plinth, weathered stone brick walls
+    with string courses on corbels between the storeys, windows with depth (a sill, a hood and
+    open shutters), and with `jetty` a top storey jettied out on corbels as a timber frame (dark
+    posts and beams, pale calcite infill). `skip` holds (storey, direction) pairs that get no
+    window (doors, a ladder, a bridge). Returns (top, floors, rt): the eave course, the floor
+    heights and the radius of the top storey's wall."""
+    p = WT_P
     top = 1 + storeys * WT_PITCH
-    ri = r - 1.0
     floors = [1 + k * WT_PITCH for k in range(storeys)]
-    jy = floors[-1] if jetty else top               # floor of the jettied storey
-    rj = r + 1.0 if jetty else r                    # the top storey's wall radius
-    s.disc(cx, cz, 1, r + 1.0, p["ground"])         # the floor and the plinth's bed
-    wall = _ring(cx, cz, r, ri)
+    jy = floors[-1] if jetty else top
+    rt = r + 1.0 if jetty else r
+    ir = int(r)
+    for x, z in _ring(cx, cz, r + 1.0, -1.0):
+        s.set(x, 1, z, _cobble(x, 1, z))
+    for x, z in _ring(cx, cz, r - 1.0, -1.0):
+        s.set(x, 1, z, p["floor"])
+    wall = _ring(cx, cz, r, r - 1.0)
     for y in range(2, jy):
         for x, z in wall:
-            s.set(x, y, z, _cobble(x, y, z) if y <= 3 else _old_stone(x, y, z, moss=14 if y < 8 else 6))
-    # a battered plinth all round in two steps, open in front of the door
+            s.set(x, y, z, _cobble(x, y, z) if y <= 3 else _stone(x, y, z))
+    # the plinth: a sloped course of cobble stairs (on a cobble course from level 3), open in front
+    # of the two doors
     for x, z in _ring(cx, cz, r + 1.0, r):
-        if z > cz + int(r) and abs(x - cx) <= 2:
+        if abs(x - cx) <= 2 and abs(z - cz) > r - 1:
             continue
-        y = 2
+        y = 3 if level >= 3 else 2
         if level >= 3:
             s.set(x, 2, z, _cobble(x, 2, z))
-            y = 3
-        s.set(x, y, z, stairs(p["plinth2"] if _noise(x, y, z, 5) < 30 else p["plinth"], _toward(cx, cz, x, z)))
-    if level >= 3:
-        s.disc(cx, cz, 1, r + 2.0, p["ground"])
-        for x, z in _ring(cx, cz, r + 2.0, r + 1.0):
-            if z > cz + int(r) and abs(x - cx) <= 2:
-                continue
-            s.set(x, 2, z, stairs(p["plinth2"] if _noise(x, 2, z, 5) < 30 else p["plinth"], _toward(cx, cz, x, z)))
-    # floors, a string course on corbels outside each, the jetty's corbels under the top storey
+        s.set(x, y, z, stairs(p["plinth2"] if _noise(x, y, z, 5) < 40 else p["plinth"], _toward(cx, cz, x, z)))
+    # floors, string courses on corbels outside each, the jetty's corbels under the top storey
     for fy in floors[1:]:
-        s.disc(cx, cz, fy, ri if fy != jy else r, p["floor"])
-        if fy == jy or fy in floors[1 if level >= 3 else 2:-1] or (not jetty and fy == floors[-1]):
-            for x, z in _ring(cx, cz, r + 1.0, r):
-                s.set(x, fy, z, stairs(p["corbel"], _toward(cx, cz, x, z), "top"))
-        for x, z in wall:
-            s.set(x, fy, z, _old_stone(x, fy, z, moss=4))
-    # the jettied storey: dark posts at the compass points, a timber sill and head, plaster between
-    jring = _ring(cx, cz, rj, r) if jetty else wall
-    posts = _piers(cx, cz, rj)
-    for y in range(jy + 1, top):
-        for x, z in jring:
-            if (x, z) in posts:
-                b = p["post"]
-            elif y in (jy + 1, top - 1):
-                b = p["timber"]
-            else:
-                b = p["plaster"]
-            s.set(x, y, z, b)
-    # windows: slits on the four faces of every storey (not on the ladder's wall, the front door or
-    # the stair turret's door), two-light windows in the jetty
+        s.disc(cx, cz, fy, r - 1.0, p["floor"])
+        for x, z in _ring(cx, cz, r + 1.0, r):
+            s.set(x, fy, z, stairs(p["trim"], _toward(cx, cz, x, z), "top"))
+        if fy == jy:
+            for x, z in wall:
+                s.set(x, fy, z, p["beam"])
+    # the jettied storey
+    if jetty:
+        jring = _ring(cx, cz, rt, r)
+        posts = _piers(cx, cz, rt)
+        for y in range(jy + 1, top):
+            for x, z in jring:
+                if (x, z) in posts:
+                    b = p["post"]
+                elif y in (jy + 1, top - 1):
+                    b = p["beam"]
+                else:
+                    b = p["infill"]
+                s.set(x, y, z, b)
+    # windows
     for k, fy in enumerate(floors):
-        out = int(r) if fy != jy else int(rj)
-        for (dx, dz), dirs in (((0, -1), ("east", "west")), ((1, 0), ("north", "south")),
-                               ((0, 1), ("east", "west")), ((-1, 0), ("north", "south"))):
-            if k == 0 and dz == 1:
+        jet = jetty and fy == jy
+        for d, (dx, dz) in DIRS.items():
+            if (k, d) in skip:
                 continue
-            if dx == -1 and west_ladder and fy != jy:
+            pp = _perp(d)
+            px, pz = DIRS[pp]
+            if jet:
+                out = int(rt)
+                for o in (-1, 1):
+                    wx, wz = cx + dx * out + px * o, cz + dz * out + pz * o
+                    if (wx, wz) not in _ring(cx, cz, rt, r):
+                        continue
+                    for wy in (fy + 2, fy + 3):
+                        s.set(wx, wy, wz, connected("minecraft:glass_pane", pp, OPPOSITE[pp]))
+                    s.set(wx + dx, fy + 1, wz + dz, slab(p["eave_slab"], "top"))
+                    if _noise(wx, fy, wz, 21) < 70:
+                        s.set(wx + dx, fy + 2, wz + dz, "minecraft:potted_" + ("red_tulip", "allium", "fern",
+                                                                               "blue_orchid")[_noise(wx, fy, wz, 22) % 4])
                 continue
-            if dx == 1 and east_door and fy != jy:
-                continue
-            wx, wz = cx + dx * out, cz + dz * out
-            for wy in (fy + 2, fy + 3):
-                s.set(wx, wy, wz, _pane(*dirs))
-                if fy == jy:   # the jetty's windows are two lights wide
-                    ox, oz = (1, 0) if dz else (0, 1)
-                    s.set(wx + ox, wy, wz + oz, _pane(*dirs))
-    # the front door with a hood and two lanterns under it
-    dz_ = cz + int(r)
-    s.set(cx, 2, dz_, door(p["door"], "south", "lower"))
-    s.set(cx, 3, dz_, door(p["door"], "south", "upper"))
-    for x in range(cx - 1, cx + 2):
-        s.set(x, 4, dz_ + 1, stairs(p["hood"], "north"))
-    for x in (cx - 1, cx + 1):
-        s.set(x, 3, dz_ + 1, lantern(hanging=True))
-    # a ladder up the west wall into every storey
-    if west_ladder:
-        for y in range(2, jy + 1):
-            s.set(cx - int(ri), y, cz, ladder("east"))
-    # eave: a timber wall plate, an overhang on corbels, then the roof - open inside, so the top
-    # storey rises into the cone, and its lantern hangs on a chain from the spike
-    for x, z in jring:
-        s.set(x, top, z, p["timber"] if jetty else _old_stone(x, top, z, moss=4))
-    for x, z in _ring(cx, cz, rj + 1.0, rj):
-        s.set(x, top, z, stairs(p["corbel"], _toward(cx, cz, x, z), "top"))
-    core = wt_roof(s, p, cx, cz, top + 1, rj + 1.0, level)
-    for y in range(top, core):
-        s.set(cx, y, cz, "minecraft:chain[axis=y,waterlogged=false]")
-    s.set(cx, top - 1, cz, lantern(hanging=True))
-    # light: a lantern hanging in the middle of every other room
-    for k, fy in enumerate(floors[:-1]):
-        s.set(cx, floors[k + 1] - 1, cz, lantern(hanging=True))
-    return top, floors
+            wx, wz = cx + dx * ir, cz + dz * ir
+            ox, oz = wx + dx, wz + dz
+            for i, wy in enumerate((fy + 2, fy + 3)):
+                glass = "minecraft:glass_pane"
+                if k == 0:
+                    glass = f"minecraft:{study_glass[i]}_stained_glass_pane"
+                s.set(wx, wy, wz, connected(glass, pp, OPPOSITE[pp]))
+            s.set(ox, fy + 1, oz, slab(p["sill"], "top"))
+            s.set(ox, fy + 4, oz, stairs(p["trim"], OPPOSITE[d]))
+            for o in (-1, 1):
+                sx, sz = ox + px * o, oz + pz * o
+                if _full(s.get(sx - dx, fy + 2, sz - dz)) and _full(s.get(sx - dx, fy + 3, sz - dz)):
+                    for wy in (fy + 2, fy + 3):
+                        s.set(sx, wy, sz, _trapdoor(d))
+    # the eave: a timber wall plate under the hat
+    for x, z in _ring(cx, cz, rt, rt - 1.0):
+        s.set(x, top, z, p["beam"])
+    return top, floors, rt
 
 
-def wt_study(s, p, cx, cz, r, racks, level, keep=()):
-    """The ground floor: the hut block against the north wall between a lectern and a bookshelf,
-    racks along the east wall and in the corners (never in `keep`)."""
-    k = int(r - 1.0)
-    s.set_anchor(cx, 2, cz - k, HUT)
-    s.set(cx - 1, 2, cz - k, "minecraft:lectern[facing=south,has_book=true,powered=false]")
-    s.set(cx + 1, 2, cz - k, "minecraft:bookshelf")
-    s.set(cx + 1, 3, cz - k, CANDLE_DECOR.format(n=2))
-    cells = [(cx + k, cz - 1), (cx + k, cz), (cx + k, cz + 1), (cx + k - 1, cz + k - 1),
-             (cx + k - 1, cz - k + 1), (cx - k + 1, cz + k - 1), (cx + k, cz - 2), (cx + k, cz + 2)]
-    placed = 0
-    for x, z in cells:
-        if placed >= racks:
-            break
-        if (x, z) in keep or s.get(x, 2, z) is not None or math.hypot(x - cx, z - cz) > r - 1.0:
-            continue
-        s.set(x, 2, z, RACK)
-        placed += 1
-    if placed < racks:
-        raise ValueError(f"only {placed} of {racks} racks fit in the study")
+def wt_doors(s, cx, cz, r, level):
+    """The south door under a gabled porch with a lantern, the north door to the circle under a
+    stone hood."""
+    p = WT_P
+    ir = int(r)
+    sz_ = cz + ir
+    s.set(cx, 2, sz_, door(p["door"], "south", "lower"))
+    s.set(cx, 3, sz_, door(p["door"], "south", "upper"))
+    for x in range(cx - 2, cx + 3):
+        for z in (sz_ + 1, sz_ + 2):
+            s.set(x, 1, z, _paving(x, z))
+            for y in range(2, 5):
+                if s.get(x, y, z) and z == sz_ + 1:
+                    s.set(x, y, z, None)
+    for x in (cx - 2, cx + 2):
+        for y in (2, 3, 4):
+            s.set(x, y, sz_ + 2, p["post"])
+    for z in (sz_ + 1, sz_ + 2, sz_ + 3):
+        s.set(cx - 2, 5, z, stairs(p["roof_stairs"], "east"))
+        s.set(cx + 2, 5, z, stairs(p["roof_stairs"], "west"))
+        s.set(cx - 1, 5, z, p["roof"] if z < sz_ + 3 else stairs(p["roof_stairs"], "east"))
+        s.set(cx + 1, 5, z, p["roof"] if z < sz_ + 3 else stairs(p["roof_stairs"], "west"))
+        s.set(cx, 5, z, p["roof"])
+        s.set(cx - 1, 6, z, stairs(p["roof_stairs"], "east"))
+        s.set(cx + 1, 6, z, stairs(p["roof_stairs"], "west"))
+        s.set(cx, 6, z, p["roof"])
+        s.set(cx, 7, z, slab(p["roof_slab"]))
+    for x in (cx - 1, cx, cx + 1):
+        s.set(x, 4, sz_ + 2, p["beam"])
+    s.set(cx, 4, sz_ + 1, lantern(hanging=True))
+    s.set(cx + 1, 2, sz_ + 1, "minecraft:potted_red_mushroom" if level < 3 else "minecraft:potted_fern")
+    s.set(cx - 1, 2, sz_ + 1, "minecraft:barrel[facing=up,open=false]")
+    s.set(cx - 1, 3, sz_ + 1, "minecraft:potted_blue_orchid")
+    # the north door
+    nz = cz - ir
+    s.set(cx, 2, nz, door(p["door"], "north", "lower"))
+    s.set(cx, 3, nz, door(p["door"], "north", "upper"))
+    for x in (cx - 1, cx, cx + 1):
+        s.set(x, 4, nz - 1, stairs(p["trim"], "south"))
+    s.set(cx + 1, 3, nz - 1, lantern(hanging=True))
 
 
-def _free_wall_cells(s, cx, cz, room, fy):
-    """The cells along a room's wall that are not in front of a window, a door or an opening."""
+# ---------------------------------------------------------------- inside
+def _inner_cells(s, cx, cz, r, y, keep=()):
+    """Free floor cells against the inside of the wall (not in front of a door or opening)."""
     cells = []
-    for x, z in _ring(cx, cz, room, room - 1.0):
-        if s.get(x, fy, z) is None or s.get(x, fy + 1, z) is not None:
-            continue                                   # the ladder, or something already there
-        blocked = False
-        for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            if math.hypot(x + dx - cx, z + dz - cz) <= room:
-                continue
-            low, high = s.get(x + dx, fy + 1, z + dz) or "", s.get(x + dx, fy + 2, z + dz) or ""
-            if not low or "door" in low or "pane" in high or not high:
-                blocked = True
-        if not blocked:
+    for x, z in _ring(cx, cz, r - 1.0, r - 2.0):
+        if (x, z) in keep or s.get(x, y, z) is not None or s.get(x, y + 1, z) is not None:
+            continue
+        if not _full(s.get(x, y - 1, z)):
+            continue
+        ok = False
+        for dx, dz in DIRS.values():
+            n = s.get(x + dx, y, z + dz) or ""
+            if math.hypot(x + dx - cx, z + dz - cz) > r - 1.0:
+                if not n or "door" in n or "pane" in n:
+                    ok = False
+                    break
+                ok = True
+        if ok:
             cells.append((x, z))
+    cells.sort(key=lambda c: math.atan2(c[1] - cz, c[0] - cx))
     return cells
 
 
-def wt_library(s, p, cx, cz, room, fy, level):
-    """The top storey: bookshelves along the north half of the wall (a candle on some), an
-    enchanting table (a bookshelf with a candle at level 1) and a lectern in the middle."""
-    for x, z in _free_wall_cells(s, cx, cz, room, fy):
-        if z > cz:
-            continue
-        s.set(x, fy + 1, z, "minecraft:bookshelf")
-        if _noise(x, fy, z, 7) < 40:
-            s.set(x, fy + 2, z, "minecraft:bookshelf")
-        elif _noise(x, fy, z, 8) < 50:
-            s.set(x, fy + 2, z, CANDLE_DECOR.format(n=1 + _noise(x, fy, z, 9) % 3))
-    if level >= 2:   # diamonds and obsidian: from level 2, as on the End Gate
-        s.set(cx, fy + 1, cz - 1, "minecraft:enchanting_table")
-    else:
-        s.set(cx, fy + 1, cz - 1, "minecraft:bookshelf")
-        s.set(cx, fy + 2, cz - 1, CANDLE_DECOR.format(n=2))
-    s.set(cx, fy + 1, cz + 1, "minecraft:lectern[facing=north,has_book=true,powered=false]")
+def _furnish(s, cells, y, items):
+    """Put `items` (block states; a tuple stacks blocks) on `cells` in order. Returns the rest."""
+    i = 0
+    for item in items:
+        if i >= len(cells):
+            raise ValueError("no room for " + str(item))
+        x, z = cells[i]
+        i += 1
+        for k, b in enumerate(item if isinstance(item, tuple) else (item,)):
+            s.set(x, y + k, z, b)
+    return cells[i:]
 
 
-def wt_workroom(s, p, cx, cz, r, fy, level, racks=1):
-    """A storey with the brewing corner: a brewing stand on a table, a cauldron, candles, a rack."""
-    k = int(r - 1.0)
-    s.set(cx, fy + 1, cz + k, p["timber"])
-    s.set(cx, fy + 2, cz + k, "minecraft:brewing_stand[has_bottle_0=true,has_bottle_1=false,has_bottle_2=true]")
-    s.set(cx + 1, fy + 1, cz + k, "minecraft:bookshelf")
-    s.set(cx + 1, fy + 2, cz + k, CANDLE_DECOR.format(n=3))
-    s.set(cx - 1, fy + 1, cz + k, "minecraft:cauldron")
-    for x, z in ((cx + k - 1, cz - k + 1), (cx - k + 1, cz - k + 1))[:racks]:
-        if s.get(x, fy + 1, z) is None:
-            s.set(x, fy + 1, z, RACK)
-
-
-def wt_maproom(s, p, cx, cz, r, fy, level):
-    """A storey for the charts: a cartography table, a lectern and a few shelves with candles."""
-    k = int(r - 1.0)
-    s.set(cx + 1, fy + 1, cz + k, "minecraft:cartography_table")
-    s.set(cx - 1, fy + 1, cz + k, "minecraft:lectern[facing=north,has_book=true,powered=false]")
-    for x, z in _free_wall_cells(s, cx, cz, r - 1.0, fy)[::3]:
-        s.set(x, fy + 1, z, "minecraft:bookshelf")
-        s.set(x, fy + 2, z, CANDLE_DECOR.format(n=2))
-
-
-def wt_balcony(s, p, cx, cz, r, fy, level):
-    """A timber balcony on the north face (toward the circle) on corbels, fenced, with lanterns
-    hanging under it and a door out from the room."""
-    cells = [(x, z) for x, z in _ring(cx, cz, r + 2.0, r)
-             if math.atan2(-(z - cz), abs(x - cx)) > math.radians(36)]
-    for x, z in cells:
-        s.set(x, fy, z, p["timber"])
-        if math.hypot(x - cx, z - cz) > r + 1.0:
-            s.set(x, fy + 1, z, p["fence"])
+def wt_interior(s, cx, cz, r, rt, floors, top, level, racks, ladder_x, keep=()):
+    """The rooms: the study with the hut block, a workroom with the brewing stand, a map room, a
+    library under the hat (in the jettied storey, whose wall is at `rt`); a ladder up the inside of
+    the west wall, a lantern in every room. Returns the racks that found no room here."""
+    ir = int(r)
+    shelf = "minecraft:bookshelf"
+    # the ladder up the west wall (it passes through every floor)
+    for y in range(2, floors[-1] + 1):
+        s.set(ladder_x, y, cz, ladder("east"))
+    # the study: the hut block against the north wall beside the door to the circle
+    hx, hz = WT_HUT
+    s.set_anchor(hx, 2, hz, HUT)
+    # the cells in front of the two doors and at the foot of the ladder stay free
+    keep = set(keep) | {(cx, cz - ir + 1), (cx, cz + ir - 1), (ladder_x + 1, cz), (ladder_x, cz)}
+    cells = _inner_cells(s, cx, cz, r, 2, keep)
+    study_racks = min(racks, 2)
+    items = [RACK] * study_racks + [(shelf, CANDLE_DECOR.format(n=2)), "minecraft:lectern[facing=north,has_book=true,powered=false]",
+                                    (shelf, shelf), "minecraft:barrel[facing=up,open=false]"]
+    cells = [c for c in cells if c != (hx, hz)]
+    # racks first, from the south-west round to the hut, then shelves, a lectern and a barrel
+    _furnish(s, cells[::-1], 2, items[: min(len(items), len(cells))])
+    rest = racks - study_racks
+    roles = []
+    n = len(floors)
+    for k in range(1, n):
+        if k == n - 1:
+            roles.append("library")
+        elif k == 1:
+            roles.append("workroom")
         else:
-            s.set(x, fy - 1, z, stairs(p["corbel"], _toward(cx, cz, x, z), "top"))
+            roles.append("maproom")
+    for k, role in zip(range(1, n), roles):
+        fy = floors[k]
+        cells = _inner_cells(s, cx, cz, rt if k == n - 1 else r, fy + 1, keep)
+        if role == "workroom":
+            items = ["minecraft:brewing_stand[has_bottle_0=true,has_bottle_1=false,has_bottle_2=true]",
+                     "minecraft:cauldron", ("minecraft:barrel[facing=up,open=false]", CANDLE_DECOR.format(n=3)),
+                     (shelf, "minecraft:potted_brown_mushroom")]
+            if rest > 0:
+                items.insert(1, RACK)
+                rest -= 1
+            items.append("minecraft:barrel[facing=up,open=false]")
+            _furnish(s, cells[::2], fy + 1, items[: len(cells[::2])])
+        elif role == "maproom":
+            items = ["minecraft:cartography_table", "minecraft:lectern[facing=north,has_book=true,powered=false]",
+                     (shelf, CANDLE_DECOR.format(n=2)), (shelf, shelf), "minecraft:barrel[facing=up,open=false]"]
+            _furnish(s, cells[1::2], fy + 1, items[: len(cells[1::2])])
+        else:
+            for x, z in cells:
+                s.set(x, fy + 1, z, shelf)
+                if _noise(x, fy, z, 7) < 45:
+                    s.set(x, fy + 2, z, shelf)
+                elif _noise(x, fy, z, 8) < 55:
+                    s.set(x, fy + 2, z, CANDLE_DECOR.format(n=1 + _noise(x, fy, z, 9) % 3))
+            if level >= 2:   # diamonds and obsidian: from level 2, as on the End Gate
+                s.set(cx + 1, fy + 1, cz, "minecraft:enchanting_table")
+            else:
+                s.set(cx + 1, fy + 1, cz, "minecraft:brewing_stand[has_bottle_0=true,has_bottle_1=true,has_bottle_2=false]")
+                s.set(cx + 1, fy + 1, cz + 1, "minecraft:cauldron")
+            s.set(cx, fy + 1, cz + 1, "minecraft:lectern[facing=north,has_book=true,powered=false]")
+    # light: a lantern on a chain in every room, the top one from the hat's point
+    for k in range(len(floors) - 1):
+        s.set(cx, floors[k + 1] - 1, cz, lantern(hanging=True))
+    return rest
+
+
+def wt_balcony(s, cx, cz, r, fy, level, deck=False):
+    """A timber balcony on the north face on corbels, with a railing, lanterns under it, a door
+    out from the room and a brass telescope trained north over the circle."""
+    p = WT_P
+    depth = 3.0 if deck else 2.0
+    span = math.radians(68 if deck else 48)
+    cells = [(x, z) for x, z in _ring(cx, cz, r + depth, r)
+             if abs(math.atan2(x - cx, -(z - cz))) <= span]
+    rail = []
     for x, z in cells:
-        if math.hypot(x - cx, z - cz) > r + 1.0 and _noise(x, fy, z, 9) < 34:
+        s.set(x, fy, z, p["beam"])
+        if math.hypot(x - cx, z - cz) > r + depth - 1.0 or abs(math.atan2(x - cx, -(z - cz))) > span - 0.2:
+            rail.append((x, z))
+        elif math.hypot(x - cx, z - cz) <= r + 1.0:
+            s.set(x, fy - 1, z, stairs(p["trim"], _toward(cx, cz, x, z), "top"))
+    for x, z in rail:
+        s.set(x, fy + 1, z, p["fence"])
+        if _noise(x, fy, z, 9) < 30 and s.get(x, fy - 1, z) is None:
             s.set(x, fy - 1, z, lantern(hanging=True))
     nz = cz - int(r)
     s.set(cx, fy + 1, nz, door(p["door"], "north", "lower"))
     s.set(cx, fy + 2, nz, door(p["door"], "north", "upper"))
-    s.set(cx, fy + 3, nz, _old_stone(cx, fy + 3, nz))
+    # the telescope: a dark tripod post, a copper tube pointing north, an eyepiece
+    tx, tz = cx + (2 if deck else 1), cz - int(r) - (2 if deck else 1)
+    s.set(tx, fy + 1, tz, p["fence"])
+    s.set(tx, fy + 2, tz, "minecraft:waxed_cut_copper_slab[type=top,waterlogged=false]")
+    s.set(tx, fy + 2, tz - 1, "minecraft:lightning_rod[facing=north,powered=false,waterlogged=false]")
+    s.set(tx, fy + 2, tz + 1, "minecraft:lightning_rod[facing=south,powered=false,waterlogged=false]")
+    if deck:   # a second, smaller glass and a star chart on a lectern
+        s.set(cx - 2, fy + 1, cz - int(r) - 2, "minecraft:lectern[facing=north,has_book=true,powered=false]")
+        s.set(cx - 3, fy + 1, cz - int(r) - 1, "minecraft:lightning_rod[facing=up,powered=false,waterlogged=false]")
 
 
-def wt_oriel(s, p, cx, cz, r, fy, side, level):
-    """A corbelled bay window on the east (side=1) or west (side=-1) face of a storey."""
-    wx = cx + side * int(r)
-    ox = wx + side
-    back = "west" if side > 0 else "east"
-    for z in range(cz - 2, cz + 3):
-        s.set(ox, fy, z, p["timber"])
-        s.set(ox, fy - 1, z, stairs(p["corbel"], back, "top"))
+def wt_oriel(s, cx, cz, r, fy):
+    """A corbelled bay window on the south face of a storey, with its own little teal roof."""
+    p = WT_P
+    wz = cz + int(r)
+    oz = wz + 1
+    for x in range(cx - 2, cx + 3):
+        s.set(x, fy, oz, p["beam"])
+        s.set(x, fy - 1, oz, stairs(p["trim"], "north", "top"))
         for y in range(fy + 1, fy + 4):
-            if abs(z - cz) == 2:
-                s.set(ox, y, z, p["post"])
+            if abs(x - cx) == 2:
+                s.set(x, y, oz, p["post"])
             else:
-                s.set(ox, y, z, _pane("north", "south") if y > fy + 1 else p["timber"])
-        s.set(ox, fy + 4, z, stairs(p["roof_stairs"], back))
-    s.set(ox, fy - 2, cz, stairs(p["corbel"], back, "top"))
-    for z in range(cz - 1, cz + 2):
+                s.set(x, y, oz, connected("minecraft:glass_pane", "east", "west") if y > fy + 1 else p["beam"])
+        s.set(x, fy + 4, oz, stairs(p["roof_stairs"], "north"))
+        s.set(x, fy + 4, oz + 1, slab(p["roof_slab"]))
+    s.set(cx, fy - 2, oz, stairs(p["trim"], "north", "top"))
+    for x in range(cx - 1, cx + 2):
         for y in range(fy + 1, fy + 4):
-            s.set(wx, y, z, None)                      # the bay opens into the room
+            s.set(x, y, wz, None)                      # the bay opens into the room
+        s.set(x, fy + 4, wz, _stone(x, fy + 4, wz))
 
 
-def wt_turret(s, p, cx, cz, r, floors, top, level):
-    """A stair turret on the east face, rising past the eave to an open lookout under its own
-    spire: a ladder inside, a doorway into every storey."""
-    tx, tz = cx + int(r) + 3, cz
-    ttop = top + 6
-    s.disc(tx, tz, 1, 2.0, p["ground"])
-    ring = _ring(tx, tz, 2.0, 1.0)
-    for y in range(2, ttop):
-        for x, z in ring:
-            s.set(x, y, z, _cobble(x, y, z) if y <= 3 else _old_stone(x, y, z, moss=8))
-        s.set(tx + 1, y, tz, _old_stone(tx + 1, y, tz))       # the ladder's backing
-    for y in range(2, ttop):
-        s.set(tx, y, tz, ladder("west"))
-    for fy in floors:
-        for y in (fy + 1, fy + 2):
-            for x in (tx - 1, tx - 2, tx - 3):
-                s.set(x, y, tz, None)
-    for y in range(8, ttop - 4, 6):
-        s.set(tx, y, tz + 2, _pane("east", "west"))
-        s.set(tx, y + 3, tz - 2, _pane("east", "west"))
-    for y in (ttop - 3, ttop - 2):                     # the lookout: open on three sides
-        for x, z in ((tx, tz - 2), (tx, tz + 2), (tx + 2, tz)):
-            s.set(x, y, z, None)
-    s.disc(tx, tz, ttop, 2.0, p["timber"])
-    s.set(tx, ttop, tz, None)                          # the hatch the ladder comes up through
-    for x, z in _ring(tx, tz, 3.0, 2.0):
-        s.set(x, ttop, z, stairs(p["corbel"], _toward(tx, tz, x, z), "top"))
-    s.set(tx - 1, ttop - 1, tz, lantern(hanging=True))
-    wt_roof(s, p, tx, tz, ttop + 1, 3.0, level)
-
-
-# The star map: unit coordinates (x east, z south) on the floor inside the rim, the level a star
-# first appears at, and the lines between stars. The pole star is the centre of the circle.
-STARS = [
-    ((0.0, 0.0), 1),
-    ((0.55, -0.5), 1), ((-0.45, 0.25), 1), ((0.2, 0.75), 1),
-    ((-0.05, -0.95), 2), ((-0.9, -0.15), 2),
-    ((0.9, 0.2), 3), ((0.45, 0.25), 3),
-    ((-0.6, -0.65), 4), ((-0.65, 0.7), 4), ((0.8, -0.55), 4),
-    ((-0.25, 0.55), 5), ((-0.95, 0.35), 5), ((0.6, 0.75), 5),
-]
-STAR_LINES = [((0, 1), 1), ((0, 2), 1), ((2, 3), 1), ((1, 4), 2), ((2, 5), 2), ((1, 7), 3), ((7, 6), 3),
-              ((4, 8), 4), ((6, 10), 4), ((3, 9), 4), ((9, 12), 5), ((11, 3), 5), ((6, 13), 5)]
-
-
-def star_circle(s, p, cx, cz, R, level, stones, stone_h):
-    """The star circle: a dark floor with bright stars and thin pale lines between them, an old
-    cobble rim, and standing rune stones of tuff round it, each with an (unlit) candle on top."""
-    inner = R - 1.0
-    for x, z in _ring(cx, cz, inner, -1.0):
-        v = _noise(x, 1, z, 11)
-        s.set(x, 1, z, p["map"] if v < 72 else p["map2"] if v < 90 else p["map3"])
-    stars = []
-    reach = inner - 0.7
-    for (ux, uz), lv in STARS:
-        stars.append((cx + round(ux * reach), cz + round(uz * reach)) if lv <= level else None)
-    for (a, b), lv in STAR_LINES:
-        if lv <= level and stars[a] and stars[b]:
-            for x, z in _line(*stars[a], *stars[b]):
-                s.set(x, 1, z, p["line"])
-    for st in stars:
-        if st:
-            s.set(st[0], 1, st[1], p["star"])
-    rim = _ring(cx, cz, R, inner)
-    for x, z in rim:
+def wt_turret(s, tx, tz, top, bridge_y, level, east_door=False):
+    """A round stair turret with its own small hat: a ladder inside, a door to the yard, a
+    doorway onto the bridge at `bridge_y`, and an open lookout under the hat."""
+    p = WT_P
+    r = 2.5
+    for x, z in _ring(tx, tz, r, -1.0):
         s.set(x, 1, z, _cobble(x, 1, z))
+    for x, z in _ring(tx, tz, r - 1.0, -1.0):
+        s.set(x, 1, z, p["floor"])
+    ring = _ring(tx, tz, r, r - 1.0)
+    for y in range(2, top):
+        for x, z in ring:
+            s.set(x, y, z, _cobble(x, y, z) if y <= 3 else _stone(x, y, z))
+    for y in range(2, top):
+        s.set(tx, y, tz - 1, ladder("south"))
+    s.disc(tx, tz, bridge_y, r - 1.0, p["floor"])
+    s.set(tx, bridge_y, tz - 1, ladder("south"))
+    s.set(tx, 2, tz + 2, door(p["door"], "south", "lower"))
+    s.set(tx, 3, tz + 2, door(p["door"], "south", "upper"))
+    if east_door:
+        s.set(tx + 2, 2, tz, door(p["door"], "east", "lower"))
+        s.set(tx + 2, 3, tz, door(p["door"], "east", "upper"))
+    for y in (bridge_y + 1, bridge_y + 2):
+        s.set(tx - 2, y, tz, None)
+    for y in range(6, top - 3, 5):          # slit windows with sills
+        for d in ("south", "east") if not east_door else ("south",):
+            dx, dz = DIRS[d]
+            pp = _perp(d)
+            s.set(tx + dx * 2, y, tz + dz * 2, connected("minecraft:glass_pane", pp, OPPOSITE[pp]))
+            s.set(tx + dx * 3, y - 1, tz + dz * 3, slab(p["sill"], "top"))
+    for y in (bridge_y, top - 5):
+        for x, z in _ring(tx, tz, r + 1.0, r):
+            if s.get(x, y, z) is None:
+                s.set(x, y, z, stairs(p["trim"], _toward(tx, tz, x, z), "top"))
+    _vines(s, tx, tz, r, 4, 9, 33, share=30)
+    # the lookout: a floor with a hatch, four posts and the hat on them
+    s.disc(tx, tz, top, r, p["beam"])
+    s.set(tx, top, tz - 1, ladder("south"))
+    s.set(tx, top - 1, tz - 1, ladder("south"))
+    for x, z in _ring(tx, tz, r + 1.0, r):
+        s.set(x, top, z, stairs(p["trim"], _toward(tx, tz, x, z), "top"))
+    for y in (top + 1, top + 2):
+        for x, z in ring:
+            if (x - tx, z - tz) in ((2, 1), (-2, -1), (1, -2), (-1, 2)):
+                s.set(x, y, z, p["post"])
+            elif abs(x - tx) == 2 or abs(z - tz) == 2:
+                s.set(x, y, z, p["fence"] if y == top + 1 else None)
+    for x, z in ring:
+        s.set(x, top + 3, z, p["beam"])
+    wt_hat(s, tx, tz, top + 3, r, 7, lean=(0.0, -0.7), brim=1.5, finial="rod")
+
+
+def wt_bridge(s, x0, x1, z, y):
+    """A short timber bridge with a railing between the tower and the turret, on corbels."""
+    p = WT_P
+    for x in range(x0, x1 + 1):
+        s.set(x, y, z, p["beam"])
+        for side in (z - 1, z + 1):                    # a railing, posts and a little teal roof
+            s.set(x, y, side, slab(p["eave_slab"], "top"))
+            s.set(x, y + 1, side, p["fence"])
+            s.set(x, y + 2, side, p["fence"] if x in (x0, x1) else None)
+            s.set(x, y + 3, side, stairs(p["roof_stairs"], "north" if side > z else "south"))
+        s.set(x, y + 3, z, p["roof"])
+        s.set(x, y + 4, z, slab(p["roof_slab"]))
+    s.set(x0, y - 1, z, stairs(p["trim"], "west", "top"))
+    s.set(x1, y - 1, z, stairs(p["trim"], "east", "top"))
+    s.set(x0 - 1, y + 1, z, door(p["door"], "east", "lower"))
+    s.set(x0 - 1, y + 2, z, door(p["door"], "east", "upper"))
+
+
+# ---------------------------------------------------------------- outbuildings
+def _timber_walls(s, x0, z0, x1, z1, y0, heights):
+    """Walls of a small timber-framed building: a cobble sill course, dark posts at the corners
+    and every third block, calcite between. `heights(x, z)` is the top of the wall there."""
+    p = WT_P
+    for x in range(x0, x1 + 1):
+        for z in range(z0, z1 + 1):
+            if x not in (x0, x1) and z not in (z0, z1):
+                continue
+            h = heights(x, z)
+            for y in range(y0, h + 1):
+                corner = x in (x0, x1) and z in (z0, z1)
+                post = corner or ((x - x0) % 3 == 0 and z in (z0, z1)) or ((z - z0) % 3 == 0 and x in (x0, x1))
+                if y == y0:
+                    b = _cobble(x, y, z)
+                elif post:
+                    b = p["post"]
+                elif y == h:
+                    b = p["beam"]
+                else:
+                    b = p["infill"]
+                s.set(x, y, z, b)
+
+
+def wt_shed(s, x0, z0, x1, z1, level, racks=1):
+    """The alchemy shed: a lean-to of timber and calcite under a teal roof that falls to the
+    south in half-block steps, a cobble chimney with a smoking campfire, a door in the south wall
+    and the brewing inside."""
+    p = WT_P
+    for x in range(x0, x1 + 1):
+        for z in range(z0, z1 + 1):
+            s.set(x, 1, z, p["floor"] if x0 < x < x1 and z0 < z < z1 else _cobble(x, 1, z))
+    hn = 2 * 7 + 1                       # the roof's height at the north eave, in half blocks
+
+    def roof(z):                         # (y of the roof slab, whether it is a top slab)
+        hh = hn - (z - (z0 - 1))
+        return (hh - 1) // 2, hh % 2 == 0
+    _timber_walls(s, x0, z0, x1, z1, 2, lambda x, z: roof(z)[0] - 1)
+    for z in range(z0 - 1, z1 + 2):
+        y, upper = roof(z)
+        for x in range(x0 - 1, x1 + 2):
+            wall = x0 <= x <= x1 and z0 <= z <= z1 and (x in (x0, x1) or z in (z0, z1))
+            s.set(x, y, z, p["roof"] if wall and upper else slab(p["roof_slab"], "top" if upper else "bottom"))
+    mx, mz = (x0 + x1) // 2, (z0 + z1) // 2
+    s.set(mx, 2, z1, door(p["door"], "south", "lower"))
+    s.set(mx, 3, z1, door(p["door"], "south", "upper"))
+    for x in (x0, x1):
+        dx = -1 if x == x0 else 1
+        d = "west" if x == x0 else "east"
+        s.set(x, 3, mz, connected("minecraft:glass_pane", "north", "south"))
+        for o in (-1, 1):
+            s.set(x + dx, 3, mz + o, _trapdoor(d))
+    s.set(mx - 1, 2, z1 + 1, "minecraft:potted_allium")
+    # the chimney with a campfire for the smoke
+    chx, chz = x1 - 1, z0 - 1
+    top = roof(chz)[0] + 2
+    for y in range(1, top):
+        s.set(chx, y, chz, _cobble(chx, y, chz))
+    s.set(chx, top, chz, "minecraft:campfire[facing=north,lit=true,signal_fire=false,waterlogged=false]")
+    # inside: the alchemist's bench
+    inside = [(x, z) for x in range(x0 + 1, x1) for z in range(z0 + 1, z1)]
+    edge = [c for c in inside if (c[0] in (x0 + 1, x1 - 1) or c[1] == z0 + 1) and abs(c[0] - mx) + abs(c[1] - (z1 - 1)) > 1]
+    edge.sort(key=lambda c: (c[1], c[0]))
+    items = ["minecraft:brewing_stand[has_bottle_0=true,has_bottle_1=true,has_bottle_2=true]", "minecraft:cauldron",
+             ("minecraft:barrel[facing=up,open=false]", lantern())] + [RACK] * racks \
+        + [("minecraft:bookshelf", "minecraft:potted_brown_mushroom"), ("minecraft:barrel[facing=up,open=false]",
+                                                                        CANDLE_DECOR.format(n=2))]
+    _furnish(s, edge, 2, items[: len(edge)])
+    if level >= 3:
+        s.set(mx, 1, mz, "minecraft:purpur_block")      # a souvenir tile from the End
+
+
+def wt_wing(s, x0, z0, x1, z1, level, racks):
+    """The library wing: a cobble and timber hall under a gabled teal roof that runs east-west,
+    shelves along the walls, racks, a reading lectern and lanterns on chains."""
+    p = WT_P
+    for x in range(x0, x1 + 1):
+        for z in range(z0, z1 + 1):
+            s.set(x, 1, z, p["floor"] if x0 < x < x1 and z0 < z < z1 else _cobble(x, 1, z))
+    eave = 7
+    mid = (z0 + z1) / 2.0
+
+    def wall_top(x, z):
+        if x in (x0, x1):                         # the gable ends rise under the roof
+            return eave + int(min(z - z0, z1 - z)) - 1
+        return eave - 1
+    _timber_walls(s, x0, z0, x1, z1, 2, wall_top)
+    for y in (2, 3):
+        s.set(x0, y, WT_TURRET[1], None)              # the doorway from the stair turret
+    for z in range(z0 - 1, z1 + 2):
+        k = int(min(z - (z0 - 1), (z1 + 1) - z))
+        y = eave - 1 + k
+        for x in range(x0 - 1, x1 + 2):
+            if z < mid - 0.6:
+                s.set(x, y, z, stairs(p["roof_stairs"], "south"))
+            elif z > mid + 0.6:
+                s.set(x, y, z, stairs(p["roof_stairs"], "north"))
+            else:
+                s.set(x, y, z, slab(p["roof_slab"]))
+        if z0 <= z <= z1:                         # corbels under the eaves of the gable ends
+            for x in (x0 - 1, x1 + 1):
+                s.set(x, y - 1, z, stairs(p["eave_stairs"], "east" if x < x0 else "west", "top"))
+    # the gable ends filled up to the roof, a two-light window in each
+    for x in range(x0, x1 + 1):
+        for z in range(z0, z1 + 1):
+            k = int(min(z - (z0 - 1), (z1 + 1) - z))
+            if x in (x0, x1) and s.get(x, eave - 1 + k, z) is None:
+                s.set(x, eave - 1 + k, z, p["infill"])
+    mz = int(mid)
+    for x in (x0, x1):
+        s.set(x, eave + 1, mz, connected("minecraft:glass_pane", "north", "south"))
+        s.set(x, eave + 1, mz + 1, connected("minecraft:glass_pane", "north", "south"))
+    windows = range(x0 + 2, x1 - 1, 3)
+    for x in windows:
+        for z, d in ((z1, "south"), (z0, "north")):
+            dz = 1 if d == "south" else -1
+            for y in (3, 4):
+                s.set(x, y, z, connected("minecraft:glass_pane", "east", "west"))
+            for o in (-1, 1):
+                if _full(s.get(x + o, 3, z)) and _full(s.get(x + o, 4, z)):
+                    s.set(x + o, 3, z + dz, _trapdoor(d))
+                    s.set(x + o, 4, z + dz, _trapdoor(d))
+    # inside: shelves along the long walls, racks at the ends, a lectern, lanterns
+    inside = [(x, z) for x in range(x0 + 1, x1) for z in (z0 + 1, z1 - 1)]
+    for x, z in inside:
+        if x == x0 + 1 or x in windows:          # the doorway from the turret, the windows
+            continue
+        s.set(x, 2, z, "minecraft:bookshelf")
+        s.set(x, 3, z, "minecraft:bookshelf" if _noise(x, 3, z, 4) < 60 else CANDLE_DECOR.format(n=2))
+    for k in range(racks):
+        s.set(x1 - 1, 2, z0 + 2 + k, RACK)
+    s.set((x0 + x1) // 2, 2, mz, "minecraft:lectern[facing=west,has_book=true,powered=false]")
+    ridge = eave - 1 + int(min(mz - (z0 - 1), (z1 + 1) - mz))
+    for x in range(x0 + 2, x1 - 1, 3):
+        for y in range(eave, ridge):
+            s.set(x, y, mz, CHAIN)
+        s.set(x, eave - 1, mz, lantern(hanging=True))
+
+
+# ---------------------------------------------------------------- the star circle
+# Constellation points: (angle in degrees from east, the level a star first shines at, whether it
+# is an end rod from level 3). The stars lie in the dark band between the brass ring and the rim.
+WT_STARS = [
+    (20, 1, False), (160, 1, False), (290, 1, False),
+    (235, 2, False),
+    (110, 3, True), (335, 3, False),
+    (70, 4, False), (200, 4, True),
+    (45, 5, False), (135, 5, False), (217, 5, True), (312, 5, False),
+]
+WT_RING = {1: 3, 2: 3, 3: 2.5, 4: 3, 5: 4}     # the radius of the brass ring round the compass star
+
+
+def _thin_ring(cx, cz, rho):
+    """The cells of a thin closed ring of radius `rho` round (cx, cz): one block wide, its steps
+    touching at the corners, the way a circle is drawn in blocks."""
+    band = set(_ring(cx, cz, rho + 0.3, rho - 0.5))
+    # a cell with a neighbour in x and one in z is the outer corner of a step: the ring holds
+    # without it, so it goes, and the ring stays one block wide
+    return {(x, z) for x, z in band
+            if not ({(x - 1, z), (x + 1, z)} & band and {(x, z - 1), (x, z + 1)} & band)}
+
+
+def star_circle(s, cx, cz, R, level, n_stones, stone_h, entry):
+    """The star circle, a compass rose in a night sky, in clean rings from the middle out: the pole
+    star (the Voyager stands on it), a lapis compass star of eight points (four long ones that reach
+    out to the rim, four short ones in to the ring), a thin brass ring round it, polished blackstone
+    with a handful of glowing stars set flush in it, and from level 2 a rim of deepslate tiles (on
+    level 1 the brass ring is the rim). Round the edge stand rough standing stones, each with a carved face and an
+    unlit candle on top. `entry` is the angle the path comes in from: the stones leave a gap there.
+    Every star of WT_STARS up to this level must find a place, or the design fails."""
+    p = WT_P
+    rho = WT_RING[level]
+    ring = _thin_ring(cx, cz, rho)
+    floor = {}
+    for x, z in _ring(cx, cz, R, -1.0):
+        d = math.hypot(x - cx, z - cz)
+        if R >= 4.5 and d > R - 1.0:
+            b = p["rim"]
+        elif (x, z) in ring:
+            b = p["brass"]
+        else:
+            b = p["field"]
+        floor[(x, z)] = b
+    # the compass star: four long lapis points out to the rim, four short ones in to the ring
+    lc = int(R - 1.0) if R >= 4.5 else int(R)
+    for dx, dz in DIRS.values():
+        for t in range(1, lc + 1):
+            floor[(cx + dx * t, cz + dz * t)] = p["blue"]
+    for sx, sz in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
+        t = 1
+        while (cx + sx * t, cz + sz * t) not in ring and math.hypot(t, t) < rho:
+            floor[(cx + sx * t, cz + sz * t)] = p["blue"]
+            t += 1
+    floor[(cx, cz)] = p["pole"]
+    # where the standing stones will stand: each one cell on the rim, its shoulder beside it
+    rr = R - 0.5
+    stones = []
+    for k in range(n_stones):
+        a = entry + (k + 0.5) * 2 * math.pi / n_stones
+        x, z = cx + round(math.cos(a) * rr), cz + round(math.sin(a) * rr)
+        if abs(math.cos(a)) >= abs(math.sin(a)):
+            ox, oz = (1 if math.cos(a) > 0 else -1), 0
+        else:
+            ox, oz = 0, (1 if math.sin(a) > 0 else -1)
+        tx, tz = (-oz, ox) if k % 2 else (oz, -ox)                    # along the rim
+        stones.append((k, x, z, ox, oz, tx, tz))
+    under = {(x + i * tx, z + i * tz) for _, x, z, _, _, tx, tz in stones for i in (-1, 0, 1)}
+    # the stars, in the dark band outside the ring (inside it on the small circles), never beside
+    # another star nor, where there is room, beside a lapis point or the brass
+    roomy = R - 1.0 > rho + 0.5                  # a dark band between the ring and the rim
+    reach = (rho + 0.5 + R - 1.0) / 2 if roomy else rho - 1.0
+    rods = []
+    for ang, lv, rod_ in WT_STARS:
+        if lv > level:
+            continue
+        a = math.radians(ang)
+        fx, fz = cx + math.cos(a) * reach, cz + math.sin(a) * reach
+
+        def alone(c):
+            if floor.get(c) != p["field"] or math.hypot(c[0] - cx, c[1] - cz) < 2.0 or c in under:
+                return False
+            if roomy and any(floor.get((c[0] + i, c[1] + j)) in (p["blue"], p["brass"]) for i, j in DIRS.values()):
+                return False
+            return not any(floor.get((c[0] + i, c[1] + j)) == p["star"] for i in (-1, 0, 1) for j in (-1, 0, 1))
+        near = sorted(((round(fx) + i, round(fz) + j) for i in range(-2, 3) for j in range(-2, 3)),
+                      key=lambda c: math.hypot(c[0] - fx, c[1] - fz))
+        x, z = next((c for c in near if alone(c)), (None, None))
+        if x is None:
+            raise ValueError(f"wizardtower{level}: no room for the star at {ang} degrees")
+        floor[(x, z)] = p["star"]
+        if rod_ and level >= 3:
+            rods.append((x, z))
+    for (x, z), b in floor.items():
+        s.set(x, 1, z, b)
+    for x, z in rods:
+        s.set(x, 2, z, rod("up"))
     s.tag(cx, 1, cz, "circle")
     s.tag(cx, 2, cz, "departure")
-    # rune stones on the rim, evenly round, the first one due north: a tall tuff stone with a
-    # carved rune and a lower shoulder beside it, a candle on the top
-    rr = R - 0.5
+    # the standing stones: rough monoliths of tuff and deepslate, broad at the foot where they are
+    # tall, their tops cut on a slant, a carved block at eye height, moss at the feet
+    carved = ("minecraft:chiseled_tuff_bricks", "minecraft:chiseled_deepslate", "minecraft:chiseled_stone_bricks",
+              "minecraft:chiseled_tuff")
     placed = []
-    for k in range(stones):
-        a = -math.pi / 2 + k * 2 * math.pi / stones
-        x, z = cx + round(math.cos(a) * rr), cz + round(math.sin(a) * rr)
-        tx, tz = (0, 1) if abs(math.cos(a)) > abs(math.sin(a)) else (1, 0)    # along the rim
-        if k % 2:
-            tx, tz = -tx, -tz
-        h = stone_h + (1 if level >= 4 and k % 2 == 0 else 0)
-        for y in range(2, 2 + h):
-            b = p["foot"] if y == 2 else p["rune"] if y == 3 else p["menhir"] if _noise(x, y, z, 4) < 60 else p["menhir2"]
+    for k, x, z, ox, oz, tx, tz in stones:
+        h = max(2, stone_h + (0, 1, -1, 1, 0, -1, 1, 0, 0, 1, -1, 0)[k % 12])
+        top = 1 + h
+
+        def rough(px, py, pz):
+            v = _noise(px, py, pz, 4)
+            return "minecraft:tuff" if v < 55 else "minecraft:cobbled_deepslate" if v < 85 else "minecraft:andesite"
+        for y in range(2, top + 1):
+            if y == 2:
+                b = "minecraft:mossy_cobblestone" if _noise(x, y, z, 6) < 55 else "minecraft:cobbled_deepslate"
+            elif y == min(top, 3 if h <= 3 else 4):
+                b = carved[k % len(carved)]
+            else:
+                b = rough(x, y, z)
             s.set(x, y, z, b)
-        if s.get(x + tx, 1, z + tz) is None:
-            s.set(x + tx, 1, z + tz, _cobble(x + tx, 1, z + tz))
-        s.set(x + tx, 2, z + tz, p["foot"])
-        if level >= 3:
-            s.set(x, 1 + h, z, p["cap"])
-        s.set(x, 2 + h, z, CANDLE_UNLIT)
-        s.tag(x, 2 + h, z, "candle")
-        placed += [(x, z), (x + tx, z + tz)]
-        if level >= 3:
-            for ax, az in ((x - tx, z - tz), (x + 2 * tx, z + 2 * tz)):
-                if (ax, az) in rim:
-                    s.set(ax, 1, az, p["rim_accent"])
-    if level >= 4:   # between the candle stones low stones with an end rod
-        for k in range(stones):
-            a = -math.pi / 2 + (k + 0.5) * 2 * math.pi / stones
+        s.set(x, top + 1, z, CANDLE_UNLIT)
+        s.tag(x, top + 1, z, "candle")
+        # the broad shoulder beside it, one or two lower, its top on a slant
+        if h >= 3 and floor.get((x + tx, z + tz)):
+            sh = top - (1 if h >= 5 else 2)
+            for y in range(2, sh + 1):
+                s.set(x + tx, y, z + tz, "minecraft:mossy_cobblestone" if y == 2 else rough(x + tx, y, z + tz))
+            s.set(x + tx, sh + 1, z + tz, stairs("minecraft:tuff_stairs", OPPOSITE[_dir_of(tx, tz)]))
+        mx, mz = x + ox, z + oz
+        if s.get(mx, 1, mz) == p["lawn"] and s.get(mx, 2, mz) is None:
+            s.set(mx, 2, mz, "minecraft:moss_carpet")
+        if level >= 3 and s.get(x - tx, 2, z - tz) is None and floor.get((x - tx, z - tz)) == p["rim"]:
+            s.set(x - tx, 2, z - tz, "minecraft:amethyst_cluster[facing=up,waterlogged=false]")
+        placed.append((x, z))
+    if level >= 3:      # End accents: end rods on the rim in every other gap (never the path's)
+        for k in range(1, n_stones, 2):
+            a = entry + k * 2 * math.pi / n_stones
             x, z = cx + round(math.cos(a) * rr), cz + round(math.sin(a) * rr)
-            if (x, z) in placed:
-                continue
-            s.set(x, 2, z, p["foot"])
-            s.set(x, 3, z, rod("up"))
+            if floor.get((x, z)) == p["rim"] and s.get(x, 2, z) is None:
+                s.set(x, 2, z, rod("up"))
     return placed
 
 
-def _wt_path(s, p, x0, z0, xt, cx, cz, R, wide=False):
-    """Flagstones from the front door east past the tower, then north to the circle's rim."""
-    cells = [(x, z0) for x in range(x0, xt + 1)]
-    z = z0 - 1
-    while math.hypot(xt - cx, z - cz) > R and z > cz - R:
-        cells.append((xt, z))
-        z -= 1
-    for x, zz in cells:
-        for ox in ((0, 1) if wide else (0,)):
-            if s.get(x + ox, 1, zz) is None:
-                s.set(x + ox, 1, zz, _cobble(x + ox, 1, zz) if _noise(x + ox, 1, zz, 2) < 55 else p["path"])
+def _dir_of(dx, dz):
+    for d, v in DIRS.items():
+        if v == (dx, dz):
+            return d
+    raise ValueError((dx, dz))
+
+
+# ---------------------------------------------------------------- the yard
+def wt_yard(s, x0, z0, x1, z1, gate_x, level):
+    """The walled garden: a lawn inside a low dry-stone wall of mossy cobble with moss on its top,
+    lantern posts at the corners and beside the gate in the south wall."""
+    p = WT_P
+    for x in range(x0 + 1, x1):
+        for z in range(z0 + 1, z1):
+            s.set(x, 1, z, p["lawn"])
+    for x in range(x0, x1 + 1):
+        for z in range(z0, z1 + 1):
+            if x not in (x0, x1) and z not in (z0, z1):
+                continue
+            s.set(x, 1, z, _cobble(x, 1, z))
+            v = _noise(x, 2, z, 12)
+            s.set(x, 2, z, "minecraft:mossy_cobblestone" if v < 45 else "minecraft:cobblestone" if v < 85
+                  else "minecraft:mossy_stone_bricks")
+            if _noise(x, 3, z, 13) < 30:
+                s.set(x, 3, z, "minecraft:moss_carpet")
+    for x in (gate_x - 1, gate_x, gate_x + 1):
+        for y in (2, 3):
+            s.set(x, y, z1, None)
+        s.set(x, 1, z1, _paving(x, z1))
+    s.set(gate_x, 2, z1, "minecraft:spruce_fence_gate[facing=south,in_wall=false,open=false,powered=false]")
+    posts = [(x0, z0), (x1, z0), (x0, z1), (x1, z1), (gate_x - 1, z1), (gate_x + 1, z1)]
+    for x, z in posts:
+        s.set(x, 2, z, "minecraft:cobblestone")
+        s.set(x, 3, z, "minecraft:mossy_cobblestone_wall")
+        s.set(x, 4, z, lantern())
 
 
 def lamp_post(s, x, z, h=2):
     s.set(x, 1, z, "minecraft:cobblestone")
     for y in range(2, 2 + h):
-        s.set(x, y, z, "minecraft:spruce_fence")
+        s.set(x, y, z, WT_P["fence"])
     s.set(x, 2 + h, z, lantern())
 
 
-# Per level: tower radius and storeys, the star circle's centre and radius, its stones.
-WT = {
-    1: dict(r=3.5, storeys=2, circle=(1, -6), R=4.5, stones=5, stone_h=3, racks=2),
-    2: dict(r=3.5, storeys=3, circle=(2, -7), R=5.5, stones=6, stone_h=3, racks=2),
-    3: dict(r=4.5, storeys=3, circle=(3, -8), R=6.5, stones=7, stone_h=4, racks=3),
-    4: dict(r=4.5, storeys=4, circle=(4, -8), R=7.0, stones=8, stone_h=4, racks=3),
-    5: dict(r=5.5, storeys=4, circle=(5, -8), R=7.5, stones=9, stone_h=5, racks=4),
+def _lawn(s, x, z):
+    return s.get(x, 1, z) == WT_P["lawn"] and all(s.get(x, y, z) is None for y in (2, 3, 4))
+
+
+def wt_path(s, cells, wide=False):
+    """Flagstones on the lawn along `cells` (never over anything built)."""
+    for x, z in cells:
+        for ox, oz in ((0, 0), (1, 0), (0, 1)) if wide else ((0, 0),):
+            if s.get(x + ox, 1, z + oz) == WT_P["lawn"]:
+                s.set(x + ox, 1, z + oz, _paving(x + ox, z + oz))
+                if s.get(x + ox, 2, z + oz) == "minecraft:moss_carpet":
+                    s.set(x + ox, 2, z + oz, None)
+
+
+def herb_bed(s, x0, z0, x1, z1):
+    """A bed of herbs and flowers on coarse soil."""
+    plants = ("minecraft:fern", "minecraft:allium", "minecraft:cornflower", "minecraft:azure_bluet",
+              "minecraft:lily_of_the_valley", "minecraft:sweet_berry_bush[age=3]", "minecraft:fern", "minecraft:oxeye_daisy")
+    for x in range(x0, x1 + 1):
+        for z in range(z0, z1 + 1):
+            if not _lawn(s, x, z):
+                continue
+            s.set(x, 1, z, WT_P["soil"])
+            if _noise(x, 2, z, 14) < 80:
+                s.set(x, 2, z, plants[_noise(x, 2, z, 15) % len(plants)])
+
+
+def gnarled_tree(s, x, z, h, lean, leaves="minecraft:oak_leaves"):
+    """A small built tree: a crooked dark oak trunk that steps aside once, a round crown of
+    persistent leaves with blossom in it."""
+    lx, lz = lean
+    for y in range(2, 2 + h // 2):
+        s.set(x, y, z, "minecraft:dark_oak_log[axis=y]")
+    yb = 2 + h // 2
+    s.set(x + lx, yb - 1, z + lz, f"minecraft:dark_oak_log[axis={'x' if lx else 'z'}]")
+    for y in range(yb, 2 + h):
+        s.set(x + lx, y, z + lz, "minecraft:dark_oak_log[axis=y]")
+    s.set(x - lz, yb - 1, z + lx, f"minecraft:dark_oak_log[axis={'z' if lx else 'x'}]")   # a branch
+    cx, cz, cy = x + lx, z + lz, 1 + h
+    for dx in range(-3, 4):
+        for dz in range(-3, 4):
+            for dy in range(-1, 3):
+                d = math.sqrt(dx * dx + dz * dz + (dy * 1.4) ** 2)
+                if d <= 2.7 - (0.4 if _noise(cx + dx, cy + dy, cz + dz, 16) < 30 else 0):
+                    pos = (cx + dx, cy + dy, cz + dz)
+                    if pos[1] >= 3 and s.get(*pos) is None:
+                        kind = "minecraft:flowering_azalea_leaves" if _noise(*pos, 17) < 22 else leaves
+                        s.set(*pos, f"{kind}[distance=1,persistent=true,waterlogged=false]")
+    if _lawn(s, x, z + 1):
+        s.set(x, 2, z + 1, "minecraft:moss_carpet")
+
+
+def _vines(s, cx, cz, r, y0, y1, salt, share=18):
+    """Vines on the tower wall, more on the shady north side."""
+    for x, z in _ring(cx, cz, r + 1.0, r):
+        d = _toward(cx, cz, x, z)
+        dx, dz = DIRS[d]
+        north = z < cz
+        if _noise(x, 0, z, salt) >= (share * 2 if north else share):
+            continue
+        run = 2 + _noise(x, 1, z, salt) % 4
+        for y in range(y1, max(y0, y1 - run), -1):
+            if s.get(x, y, z) is None and _full(s.get(x + dx, y, z + dz)):
+                s.set(x, y, z, f"minecraft:vine[east={'true' if d == 'east' else 'false'},north={'true' if d == 'north' else 'false'},"
+                               f"south={'true' if d == 'south' else 'false'},up=false,west={'true' if d == 'west' else 'false'}]")
+            else:
+                break
+
+
+# Per level: the tower (centre, radius, storeys, jettied top, hat height), the star circle (centre,
+# radius, stones and their height), the racks and the yard (x0, z0, x1, z1).
+WT_LEVELS = {
+    1: dict(tower=(-6, 1), r=3.5, storeys=2, jetty=False, hat=11, circle=(2, -6), R=3.5, stones=4, stone_h=3,
+            racks=2, yard=(-11, -11, 7, 7), brim=1.5),
+    2: dict(tower=(-6, 1), r=3.5, storeys=3, jetty=True, hat=12, circle=(3, -7), R=4.5, stones=6, stone_h=3,
+            racks=3, yard=(-13, -13, 9, 9)),
+    3: dict(tower=(-6, 2), r=4.5, storeys=3, jetty=True, hat=14, circle=(4, -7), R=5.5, stones=8, stone_h=4,
+            racks=4, yard=(-14, -14, 13, 10)),
+    4: dict(tower=(-6, 2), r=4.5, storeys=4, jetty=True, hat=14, circle=(4, -8), R=6.5, stones=10, stone_h=4,
+            racks=4, yard=(-15, -15, 13, 11)),
+    5: dict(tower=(-7, 3), r=5.5, storeys=5, jetty=True, hat=13, circle=(5, -8), R=7.5, stones=12, stone_h=5,
+            racks=5, yard=(-15, -16, 14, 11)),
 }
-WT_HUT = (-7, 0)      # every level's hut block (x, z): the levels line up without a shift
+WT_HUT = (-5, -1)       # every level's hut block (x, z): the levels line up without a shift
+WT_TURRET = (5, 5)      # the stair turret from level 4
+WT_SHED = (8, 3, 12, 8)
+WT_WING = (8, 2, 13, 9)
 
 
 def _wizardtower(level):
-    p = WT_LOW if level <= 2 else WT_HI
-    c = WT[level]
+    c = WT_LEVELS[level]
     s = Structure(f"wizardtower{level}")
+    cx, cz = c["tower"]
     r, storeys = c["r"], c["storeys"]
-    cx, cz = WT_HUT[0], WT_HUT[1] + int(r - 1.0)
     ccx, ccz = c["circle"]
     R = c["R"]
-    turret = level >= 5
-    star_circle(s, p, ccx, ccz, R, level, c["stones"], c["stone_h"])
-    top, floors = wt_tower(s, p, cx, cz, r, storeys, level, west_ladder=not turret, east_door=turret,
-                           jetty=level >= 2)
+    yx0, yz0, yx1, yz1 = c["yard"]
+    ir = int(r)
+    wt_yard(s, yx0, yz0, yx1, yz1, cx, level)
+    door_n = (cx, cz - ir - 1)
+    entry = math.atan2(door_n[1] - ccz, door_n[0] - ccx)
+    star_circle(s, ccx, ccz, R, level, c["stones"], c["stone_h"], entry)
+    floors_ = [1 + k * WT_PITCH for k in range(storeys)]
+    bridge_y = floors_[2] if level >= 4 else None
+    balcony_k = storeys - 2 if level >= 3 else None
+    skip = {(0, "north"), (0, "south")} | {(k, "west") for k in range(storeys - (1 if c["jetty"] else 0))}
+    if balcony_k is not None:
+        skip.add((balcony_k, "north"))
+    if bridge_y is not None:
+        skip.add((2, "east"))
+    if level >= 4:
+        skip.add((2, "south"))
+    top, floors, rt = wt_tower(s, cx, cz, r, storeys, level, c["jetty"], skip)
+    wt_doors(s, cx, cz, r, level)
+    if balcony_k is not None:
+        wt_balcony(s, cx, cz, r, floors[balcony_k], level, deck=level >= 5)
+    if level >= 4:
+        wt_oriel(s, cx, cz, r, floors[2])
+    # the hat: dormers from level 3, lanterns on chains under its eave from level 2
+    lean = (1.2, 0.4) if level >= 2 else (0.9, 0.0)
+    core = wt_hat(s, cx, cz, top, rt, c["hat"], lean=lean, brim=c.get("brim", 2.0),
+                  eave_lanterns=0 if level < 2 else 4)
     if level >= 3:
-        wt_balcony(s, p, cx, cz, r, floors[-2], level)
-    if level == 4:
-        wt_oriel(s, p, cx, cz, r, floors[1], 1, level)
-    if turret:
-        wt_oriel(s, p, cx, cz, r, floors[2], -1, level)
-        wt_turret(s, p, cx, cz, r, floors, top, level)
-    k = int(r - 1.0)
-    wt_study(s, p, cx, cz, r, c["racks"], level, keep={(cx + k, cz)} if turret else ())
-    if storeys >= 3:
-        wt_workroom(s, p, cx, cz, r, floors[1], level)
-    for fy in floors[2:-1]:
-        wt_maproom(s, p, cx, cz, r, fy, level)
-    wt_library(s, p, cx, cz, r, floors[-1], level)
-    # the path to the circle, lamps beside it
-    xt = cx + int(r) + (6 if turret else 2)
-    _wt_path(s, p, cx, cz + int(r) + 1, xt, ccx, ccz, R, wide=level >= 4)
-    if level >= 2:
-        lx = xt + (2 if level >= 4 else 1)
-        lamp_post(s, lx, cz + int(r))
-        lamp_post(s, lx, ccz + int(R) + 1)
-    # the foundation course under everything that stands on the ground
-    for (x, y, z) in list(s.blocks):
-        if y == 1:
+        for d in ("south", "east", "west"):
+            wt_dormer(s, cx, cz, top, rt, d)
+    for y in range(top, core):
+        s.set(cx, y, cz, CHAIN)
+    s.set(cx, top - 1, cz, lantern(hanging=True))
+    keep = set()
+    if bridge_y is not None:
+        keep |= {(cx + ir - 1, WT_TURRET[1])}
+    rest = wt_interior(s, cx, cz, r, rt, floors, top, level, c["racks"], cx - ir + 1, keep)
+    # the outbuildings
+    if level in (3, 4):
+        wt_shed(s, *WT_SHED, level, racks=rest)
+        rest = 0
+    if level >= 5:
+        wt_wing(s, *WT_WING, level, racks=rest)
+        rest = 0
+    if level >= 4:
+        tx, tz = WT_TURRET
+        wt_turret(s, tx, tz, bridge_y + 9, bridge_y, level, east_door=level >= 5)
+        wt_bridge(s, cx + int(math.sqrt(r * r - (tz - cz) ** 2)) + 1, tx - 3, tz, bridge_y)
+    if rest:
+        raise ValueError(f"{rest} racks found no room")
+    # paths: south gate to the porch, the north door to the circle, the porch to the shed
+    wt_path(s, [(cx, z) for z in range(cz + ir + 3, yz1)], wide=level >= 3)
+    ex, ez = ccx + round(math.cos(entry) * (R + 0.5)), ccz + round(math.sin(entry) * (R + 0.5))
+    wt_path(s, _line(door_n[0], door_n[1], door_n[0], ez) + _line(door_n[0], ez, ex, ez), wide=level >= 3)
+    if level in (3, 4):
+        sx, sz = (WT_SHED[0] + WT_SHED[2]) // 2, WT_SHED[3] + 1
+        wt_path(s, [(x, sz) for x in range(cx + 3, sx + 1)] + ([(WT_TURRET[0], WT_TURRET[1] + 3)] if level >= 4 else []))
+    # the garden
+    wt_garden(s, level, c)
+    _vines(s, cx, cz, r, 4, 4 + 2 * level, 31)
+    # the foundation course under everything that stands on the ground (not under the lawn)
+    for (x, y, z), b in list(s.blocks.items()):
+        if y == 1 and b not in (WT_P["lawn"], WT_P["soil"]):
             s.set(x, 0, z, FOUNDATION)
-    connect_fences(s)
+    shape_stairs(s)
+    connect_all(s)
     return s
+
+
+def wt_garden(s, level, c):
+    """Herb beds, pumpkins, a built tree or two, lantern posts and flower pots, growing with the
+    level."""
+    yx0, yz0, yx1, yz1 = c["yard"]
+    cx, cz = c["tower"]
+    # a herb bed east of the porch from level 1, a second one north-west from level 3
+    herb_bed(s, cx + 4, yz1 - 3, cx + 7, yz1 - 2)
+    if level >= 3:
+        herb_bed(s, yx0 + 2, yz0 + 2, yx0 + 5, yz0 + 3)
+    if level >= 4:
+        herb_bed(s, yx0 + 2, yz0 + 5, yx0 + 3, yz0 + 8)
+    # pumpkins by the wall
+    for i, (x, z) in enumerate([(yx1 - 1, yz1 - 1), (yx1 - 2, yz1 - 1), (yx1 - 1, yz1 - 2)][: 1 + min(level, 2)]):
+        if _lawn(s, x, z):
+            s.set(x, 2, z, "minecraft:pumpkin" if i else "minecraft:carved_pumpkin[facing=west]")
+    # the trees
+    if level >= 2:
+        gnarled_tree(s, yx0 + 2, cz - 5, 5 + min(level, 4), (1, 0))
+    if level >= 4:
+        gnarled_tree(s, yx0 + 3, yz1 - 3, 6, (0, -1), "minecraft:dark_oak_leaves")
+    # lantern posts along the path to the circle
+    if level >= 2:
+        lamp_post(s, cx + 2, cz - int(c["r"]) - 3)
+    # the witch's cauldron over a campfire, out in the garden
+    kx, kz = cx + 7, yz1 - 5
+    if _lawn(s, kx, kz):
+        s.set(kx, 1, kz, "minecraft:cobblestone")
+        s.set(kx, 2, kz, "minecraft:campfire[facing=south,lit=true,signal_fire=false,waterlogged=false]")
+        s.set(kx, 3, kz, "minecraft:cauldron")
+        for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            if _lawn(s, kx + dx, kz + dz):
+                s.set(kx + dx, 1, kz + dz, _paving(kx + dx, kz + dz))
+        if _lawn(s, kx + 1, kz + 1):
+            s.set(kx + 1, 2, kz + 1, "minecraft:barrel[facing=up,open=false]")
+    # wild flowers and moss in the lawn, a few by the walls
+    wild = ("minecraft:azure_bluet", "minecraft:lily_of_the_valley", "minecraft:fern", "minecraft:cornflower",
+            "minecraft:oxeye_daisy", "minecraft:short_grass", "minecraft:short_grass", "minecraft:fern")
+    for x in range(yx0 + 1, yx1):
+        for z in range(yz0 + 1, yz1):
+            if not _lawn(s, x, z):
+                continue
+            near_path = any(s.get(x + dx, 1, z + dz) not in (WT_P["lawn"], WT_P["soil"], None)
+                            and "grass" not in (s.get(x + dx, 1, z + dz) or "")
+                            for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+            by_wall = x in (yx0 + 1, yx1 - 1) or z in (yz0 + 1, yz1 - 1)
+            v = _noise(x, 2, z, 41)
+            if v < (14 if by_wall else 5) and not (near_path and not by_wall):
+                s.set(x, 2, z, wild[_noise(x, 2, z, 42) % len(wild)])
+            elif v > 93 and by_wall:
+                s.set(x, 2, z, "minecraft:moss_carpet")
+    # potted mushrooms and flowers on the yard wall
+    for i, (x, z) in enumerate([(yx0, yz0 + 4), (yx1, yz0 + 6), (yx0 + 5, yz1), (yx1 - 6, yz0)][: 1 + level]):
+        if s.get(x, 2, z) and s.get(x, 3, z) in (None, "minecraft:moss_carpet"):
+            s.set(x, 3, z, ("minecraft:potted_red_mushroom", "minecraft:potted_azure_bluet",
+                            "minecraft:potted_brown_mushroom", "minecraft:potted_cornflower", "minecraft:potted_fern")[i % 5])
 
 
 def wizardtower(level):

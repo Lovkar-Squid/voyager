@@ -132,6 +132,12 @@ MOD_FALLBACK = {
     "exposure:photograph_frame_large": ("photograph_frame_large",) * 3,
 }
 TINT = {"grass_block_top": (0.50, 0.75, 0.30), "grass_block_side": None}
+# foliage the game tints by biome (the textures are grey): a plains green for the preview
+for _t in ("oak_leaves", "dark_oak_leaves", "jungle_leaves", "acacia_leaves", "mangrove_leaves", "vine", "fern",
+           "short_grass", "large_fern_top", "large_fern_bottom", "lily_pad"):
+    TINT[_t] = (0.42, 0.66, 0.26)
+TINT["spruce_leaves"] = (0.38, 0.55, 0.38)
+TINT["birch_leaves"] = (0.50, 0.66, 0.33)
 EMISSIVE = {"sea_lantern", "glowstone", "end_rod", "lantern", "soul_lantern", "magma", "redstone_lamp_on",
             "shroomlight", "torch", "soul_torch", "copper_bulb_lit", "crying_obsidian", "beacon", "ochre_froglight_top",
             "pearlescent_froglight_top", "verdant_froglight_top", "ochre_froglight_side", "pearlescent_froglight_side",
@@ -139,13 +145,15 @@ EMISSIVE = {"sea_lantern", "glowstone", "end_rod", "lantern", "soul_lantern", "m
 TRANSPARENT_WORDS = ("glass", "ice", "grate", "photograph_frame", "iron_bars", "chain", "slime", "honey", "leaves", "end_rod", "lantern", "torch",
                      "chorus_flower", "scaffolding", "ladder", "_door", "trapdoor", "candle", "sapling", "grass", "fern",
                      "flower", "dandelion", "poppy", "allium", "cornflower", "lily", "azure", "oxeye", "vine", "amethyst_cluster",
-                     "cobweb", "bell", "anvil", "rail", "lever")
+                     "cobweb", "bell", "anvil", "rail", "lever", "mushroom", "berry", "tulip", "orchid", "lilac",
+                     "rose_bush", "peony")
 FULL_CUBE_EXCEPT = ("shingle", "squarepillar", "blockpillar", "blockypillar", "photograph_frame",
                     "stairs", "slab", "fence", "wall", "pane", "bars", "chain", "rod", "torch", "lantern", "carpet",
                     "pressure_plate", "trapdoor", "door", "ladder", "button", "lever", "candle", "chorus", "sign",
                     "banner", "bed", "rail", "lightning_rod", "scaffolding", "flower", "grass", "fern", "sapling",
                     "vine", "anvil", "bell", "campfire", "cauldron", "hopper", "path", "end_portal_frame", "daylight",
-                    "enchanting", "lectern", "stonecutter", "grindstone", "brewing", "composter", "conduit", "snow")
+                    "enchanting", "lectern", "stonecutter", "grindstone", "brewing", "composter", "conduit", "snow",
+                    "potted", "mushroom", "berry", "tulip", "orchid", "lilac", "rose_bush", "peony", "amethyst_cluster")
 
 _tex_cache = {}
 _mat_cache = {}
@@ -195,6 +203,16 @@ def textures_for(block_id):
     name = block_id.split(":", 1)[1]
     if name.startswith("waxed_"):
         name = name[6:]
+    if name.startswith("potted_"):
+        name = name[7:]                   # the preview shows the plant (one texture per block)
+    if name == "moss_carpet":
+        return ("moss_block", "moss_block", "moss_block")
+    if name == "campfire":
+        return ("campfire_log_lit", "campfire_log", "campfire_log")
+    if name == "sweet_berry_bush":
+        return ("sweet_berry_bush_stage3",) * 3
+    if name in ("tall_grass", "large_fern", "lilac", "rose_bush", "peony", "sunflower"):
+        return (name + "_top",) * 3
     if name in SPECIAL:
         t, s, b = SPECIAL[name]
         return (t, s, b or s)
@@ -228,6 +246,8 @@ def textures_for(block_id):
 
 
 def is_transparent(tex):
+    if tex.startswith("grass_block"):
+        return False                      # a solid cube; blending its faces mis-sorts them
     return any(w in tex for w in TRANSPARENT_WORDS)
 
 
@@ -324,11 +344,26 @@ def boxes_for(name, props):
         hi = {"north": (0, 0, 0, 1, 1, 0.5), "south": (0, 0, 0.5, 1, 1, 1),
               "west": (0, 0, 0, 0.5, 1, 1), "east": (0.5, 0, 0, 1, 1, 1)}[facing]
         shape = props.get("shape", "straight")
-        boxes = [step, hi]
-        if shape in ("inner_left", "inner_right", "outer_left", "outer_right"):
-            # approximate corners with the straight high part only (preview)
-            pass
-        return boxes
+        y0, y1 = (0.5, 1) if half == "bottom" else (0, 0.5)
+        halves = {"north": (0, 1, 0, 0.5), "south": (0, 1, 0.5, 1), "west": (0, 0.5, 0, 1), "east": (0.5, 1, 0, 1)}
+        cw = {"north": "east", "east": "south", "south": "west", "west": "north"}
+        ccw = {v: k for k, v in cw.items()}
+
+        def part(*dirs):                  # the intersection of the named halves, as a box
+            xa, xb, za, zb = 0, 1, 0, 1
+            for d in dirs:
+                hx0, hx1, hz0, hz1 = halves[d]
+                xa, xb, za, zb = max(xa, hx0), min(xb, hx1), max(za, hz0), min(zb, hz1)
+            return (xa, y0, za, xb, y1, zb)
+        if shape == "outer_left":
+            return [step, part(facing, ccw[facing])]
+        if shape == "outer_right":
+            return [step, part(facing, cw[facing])]
+        if shape == "inner_left":
+            return [step, part(facing), part(ccw[facing])]
+        if shape == "inner_right":
+            return [step, part(facing), part(cw[facing])]
+        return [step, hi]
     if name.endswith("_fence") or name.endswith("_fence_gate"):
         boxes = [(6 / 16, 0, 6 / 16, 10 / 16, 1, 10 / 16)]
         for d, box in (("north", (7 / 16, 6 / 16, 0, 9 / 16, 15 / 16, 6 / 16)), ("south", (7 / 16, 6 / 16, 10 / 16, 9 / 16, 15 / 16, 1)),
@@ -411,6 +446,17 @@ def boxes_for(name, props):
         return [(0, 0, 0, 1, 1, 1)]
     if name.endswith("_bed"):
         return [(0, 0, 0, 1, 9 / 16, 1)]
+    if name == "campfire":
+        return [(0, 0, 0, 1, 7 / 16, 1)]
+    if name == "vine":
+        plates = {"north": (0, 0, 0, 1, 1, 1 / 16), "south": (0, 0, 15 / 16, 1, 1, 1),
+                  "west": (0, 0, 0, 1 / 16, 1, 1), "east": (15 / 16, 0, 0, 1, 1, 1), "up": (0, 15 / 16, 0, 1, 1, 1)}
+        return [b for d, b in plates.items() if props.get(d) == "true"] or [plates["north"]]
+    if name.startswith("potted_"):
+        return [(5 / 16, 0, 5 / 16, 11 / 16, 10 / 16, 11 / 16)]
+    if name in ("red_mushroom", "brown_mushroom", "sweet_berry_bush", "large_fern", "lilac", "rose_bush", "peony",
+                "azure_bluet", "red_tulip", "orange_tulip", "white_tulip", "pink_tulip", "blue_orchid"):
+        return [(3 / 16, 0, 3 / 16, 13 / 16, 14 / 16, 13 / 16)]
     if name in ("grass", "short_grass", "tall_grass", "fern") or name.endswith("_sapling") or name.endswith("_flower") or name in ("dandelion", "poppy", "allium", "azure_bluet", "oxeye_daisy", "cornflower", "lily_of_the_valley"):
         return [(4 / 16, 0, 4 / 16, 12 / 16, 12 / 16, 12 / 16)]
     if name in ("dirt_path", "farmland"):
@@ -419,6 +465,8 @@ def boxes_for(name, props):
 
 
 def is_full_opaque(name, props):
+    if name == "grass_block":
+        return True
     if any(w in name for w in FULL_CUBE_EXCEPT):
         return False
     if any(w in name for w in TRANSPARENT_WORDS):
