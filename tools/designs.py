@@ -1121,7 +1121,6 @@ WT_P = {
     "soil": "minecraft:coarse_dirt",
     "rim": "minecraft:deepslate_tiles",
     "field": "minecraft:polished_blackstone",
-    "field2": "minecraft:polished_blackstone_bricks",
     "brass": "minecraft:waxed_cut_copper",
     "blue": "minecraft:lapis_block",
     "star": "minecraft:glowstone",
@@ -1875,85 +1874,63 @@ def wt_wing(s, x0, z0, x1, z1, level, racks):
 
 
 # ---------------------------------------------------------------- the star circle
-# Constellation points: (angle in degrees from east, radius as a part of the field), the level a
-# star first shines at, and whether it is an end rod from level 3.
+# Constellation points: (angle in degrees from east, the level a star first shines at, whether it
+# is an end rod from level 3). The stars lie in the dark band between the brass ring and the rim.
 WT_STARS = [
-    (20, 0.62, 1, False), (160, 0.55, 1, False), (290, 0.7, 1, False),
-    (70, 0.75, 2, False), (215, 0.72, 2, False),
-    (110, 0.45, 3, True), (335, 0.42, 3, False),
-    (250, 0.48, 4, False), (40, 0.86, 4, True),
-    (185, 0.88, 5, False), (125, 0.82, 5, True), (305, 0.9, 5, False),
+    (20, 1, False), (160, 1, False), (290, 1, False),
+    (235, 2, False),
+    (110, 3, True), (335, 3, False),
+    (70, 4, False), (200, 4, True),
+    (45, 5, False), (135, 5, False), (217, 5, True), (312, 5, False),
 ]
+WT_RING = {1: 3, 2: 3, 3: 2.5, 4: 3, 5: 4}     # the radius of the brass ring round the compass star
+
+
+def _thin_ring(cx, cz, rho):
+    """The cells of a thin closed ring of radius `rho` round (cx, cz): one block wide, its steps
+    touching at the corners, the way a circle is drawn in blocks."""
+    band = set(_ring(cx, cz, rho + 0.3, rho - 0.5))
+    # a cell with a neighbour in x and one in z is the outer corner of a step: the ring holds
+    # without it, so it goes, and the ring stays one block wide
+    return {(x, z) for x, z in band
+            if not ({(x - 1, z), (x + 1, z)} & band and {(x, z - 1), (x, z + 1)} & band)}
 
 
 def star_circle(s, cx, cz, R, level, n_stones, stone_h, entry):
-    """The star circle: a round floor of dark stone in clean rings (deepslate tiles round a field
-    of polished blackstone, from level 4 a band of blackstone bricks inside the rim), a compass
-    star with the pole star at its heart - its four long points lapis, its four short ones brass
-    (brass tips on the small circles) - a handful of glowing stars set flush in the field, and round
-    the rim rough standing stones, each with a carved face and an unlit candle on top. `entry` is the angle the path comes in from: the
-    stones leave a gap there."""
+    """The star circle, a compass rose in a night sky, in clean rings from the middle out: the pole
+    star (the Voyager stands on it), a lapis compass star of eight points (four long ones that reach
+    out to the rim, four short ones in to the ring), a thin brass ring round it, polished blackstone
+    with a handful of glowing stars set flush in it, and from level 2 a rim of deepslate tiles (on
+    level 1 the brass ring is the rim). Round the edge stand rough standing stones, each with a carved face and an
+    unlit candle on top. `entry` is the angle the path comes in from: the stones leave a gap there.
+    Every star of WT_STARS up to this level must find a place, or the design fails."""
     p = WT_P
+    rho = WT_RING[level]
+    ring = _thin_ring(cx, cz, rho)
     floor = {}
     for x, z in _ring(cx, cz, R, -1.0):
         d = math.hypot(x - cx, z - cz)
-        if d > R - 1.0:
+        if R >= 4.5 and d > R - 1.0:
             b = p["rim"]
-        elif R >= 6.5 and d > R - 2.0:
-            b = p["field2"]                  # a ring of blackstone bricks inside the rim
+        elif (x, z) in ring:
+            b = p["brass"]
         else:
             b = p["field"]
         floor[(x, z)] = b
-    # the compass star
-    lc = int(R - 1.0) if R < 6.5 else int(R - 1.5)
-    for d, (dx, dz) in DIRS.items():
-        px, pz = DIRS[_perp(d)]
+    # the compass star: four long lapis points out to the rim, four short ones in to the ring
+    lc = int(R - 1.0) if R >= 4.5 else int(R)
+    for dx, dz in DIRS.values():
         for t in range(1, lc + 1):
-            w = int((lc - t) * 0.2 + 0.25) if R >= 5.5 else 0
-            for o in range(-w, w + 1):
-                floor[(cx + dx * t + px * o, cz + dz * t + pz * o)] = p["blue"]
-    if R < 5.5:                  # too small for a second star: brass tips on the four points
-        for dx, dz in DIRS.values():
-            floor[(cx + dx * lc, cz + dz * lc)] = p["brass"]
-    else:
-        ld = max(1, int((lc * 0.62) / math.sqrt(2) + 0.5))
-        for sx, sz in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
-            for t in range(1, ld + 1):
-                floor[(cx + sx * t, cz + sz * t)] = p["brass"]
+            floor[(cx + dx * t, cz + dz * t)] = p["blue"]
+    for sx, sz in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
+        t = 1
+        while (cx + sx * t, cz + sz * t) not in ring and math.hypot(t, t) < rho:
+            floor[(cx + sx * t, cz + sz * t)] = p["blue"]
+            t += 1
     floor[(cx, cz)] = p["pole"]
-    # the stars
-    reach = R - 1.4
-    rods = []
-    for ang, rel, lv, rod_ in WT_STARS:
-        if lv > level:
-            continue
-        a = math.radians(ang)
-        fx, fz = cx + math.cos(a) * reach * rel, cz + math.sin(a) * reach * rel
-
-        def alone(c):                       # a star stands alone in the dark field
-            if floor.get(c) != p["field"] or math.hypot(c[0] - cx, c[1] - cz) < 2.0:
-                return False
-            shun = (p["brass"], p["star"]) if R >= 4.5 else (p["star"],)    # the small circle has no room
-            return not any(floor.get((c[0] + i, c[1] + j)) in shun for i in (-1, 0, 1) for j in (-1, 0, 1))
-        near = sorted(((round(fx) + i, round(fz) + j) for i in (-1, 0, 1) for j in (-1, 0, 1)),
-                      key=lambda c: math.hypot(c[0] - fx, c[1] - fz))
-        x, z = next((c for c in near if alone(c)), (None, None))
-        if x is not None:
-            floor[(x, z)] = p["star"]
-            if rod_ and level >= 3:
-                rods.append((x, z))
-    for (x, z), b in floor.items():
-        s.set(x, 1, z, b)
-    for x, z in rods:
-        s.set(x, 2, z, rod("up"))
-    s.tag(cx, 1, cz, "circle")
-    s.tag(cx, 2, cz, "departure")
-    # the standing stones: rough monoliths of tuff and deepslate, broad at the foot where they are
-    # tall, their tops cut on a slant, a carved block at eye height, moss at the feet
+    # where the standing stones will stand: each one cell on the rim, its shoulder beside it
     rr = R - 0.5
-    carved = ("minecraft:chiseled_tuff_bricks", "minecraft:chiseled_deepslate", "minecraft:chiseled_stone_bricks",
-              "minecraft:chiseled_tuff")
-    placed = []
+    stones = []
     for k in range(n_stones):
         a = entry + (k + 0.5) * 2 * math.pi / n_stones
         x, z = cx + round(math.cos(a) * rr), cz + round(math.sin(a) * rr)
@@ -1962,6 +1939,45 @@ def star_circle(s, cx, cz, R, level, n_stones, stone_h, entry):
         else:
             ox, oz = 0, (1 if math.sin(a) > 0 else -1)
         tx, tz = (-oz, ox) if k % 2 else (oz, -ox)                    # along the rim
+        stones.append((k, x, z, ox, oz, tx, tz))
+    under = {(x + i * tx, z + i * tz) for _, x, z, _, _, tx, tz in stones for i in (-1, 0, 1)}
+    # the stars, in the dark band outside the ring (inside it on the small circles), never beside
+    # another star nor, where there is room, beside a lapis point or the brass
+    roomy = R - 1.0 > rho + 0.5                  # a dark band between the ring and the rim
+    reach = (rho + 0.5 + R - 1.0) / 2 if roomy else rho - 1.0
+    rods = []
+    for ang, lv, rod_ in WT_STARS:
+        if lv > level:
+            continue
+        a = math.radians(ang)
+        fx, fz = cx + math.cos(a) * reach, cz + math.sin(a) * reach
+
+        def alone(c):
+            if floor.get(c) != p["field"] or math.hypot(c[0] - cx, c[1] - cz) < 2.0 or c in under:
+                return False
+            if roomy and any(floor.get((c[0] + i, c[1] + j)) in (p["blue"], p["brass"]) for i, j in DIRS.values()):
+                return False
+            return not any(floor.get((c[0] + i, c[1] + j)) == p["star"] for i in (-1, 0, 1) for j in (-1, 0, 1))
+        near = sorted(((round(fx) + i, round(fz) + j) for i in range(-2, 3) for j in range(-2, 3)),
+                      key=lambda c: math.hypot(c[0] - fx, c[1] - fz))
+        x, z = next((c for c in near if alone(c)), (None, None))
+        if x is None:
+            raise ValueError(f"wizardtower{level}: no room for the star at {ang} degrees")
+        floor[(x, z)] = p["star"]
+        if rod_ and level >= 3:
+            rods.append((x, z))
+    for (x, z), b in floor.items():
+        s.set(x, 1, z, b)
+    for x, z in rods:
+        s.set(x, 2, z, rod("up"))
+    s.tag(cx, 1, cz, "circle")
+    s.tag(cx, 2, cz, "departure")
+    # the standing stones: rough monoliths of tuff and deepslate, broad at the foot where they are
+    # tall, their tops cut on a slant, a carved block at eye height, moss at the feet
+    carved = ("minecraft:chiseled_tuff_bricks", "minecraft:chiseled_deepslate", "minecraft:chiseled_stone_bricks",
+              "minecraft:chiseled_tuff")
+    placed = []
+    for k, x, z, ox, oz, tx, tz in stones:
         h = max(2, stone_h + (0, 1, -1, 1, 0, -1, 1, 0, 0, 1, -1, 0)[k % 12])
         top = 1 + h
 
