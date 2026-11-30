@@ -2,7 +2,7 @@
 
 *A new MineColonies profession that explores the End.*
 
-> **0.4.1** (not released yet) adds a third look for the Departure Point, the **Wizard's Tower**.
+> **0.4.1** adds a third look for the Departure Point, the **Wizard's Tower**.
 > The expedition loop, the Launchpad and the End Gate, the research tree and the effects have been
 > play-tested in single-player and LAN games since 0.2.0; everything, the tower included, is also
 > tested on a headless dedicated server (NeoForge 21.1.249, MineColonies 1.1.1420), and the

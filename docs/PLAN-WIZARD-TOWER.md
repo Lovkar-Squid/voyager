@@ -158,8 +158,7 @@ Observatory and Photo Booth tools.
 Builder: Opus (voxel geometry of five levels that must keep passing the float, attachment, walk and
 box gates while every shape changes: tricky algorithms). Rigor normal. Visible.
 
-**Why.** The owner, after the first pass was ordered (30 Nov 2026): "Pa naj bo zelo lepo in kul
-narejeno" - it has to be very beautiful and cool. The first pass (chunk T1) is correct and passes
+**Why.** The owner, after the first pass was ordered (30 Nov 2026): it has to be very beautiful and cool. The first pass (chunk T1) is correct and passes
 every gate, but it is plain: all grey, a small slim tower lost in its box, five levels that look
 almost the same, a roof that is a stepped pyramid, a circle that reads as a checkered pad with white
 tiles. This chunk redesigns the look inside the same contract. It is an art pass: the gates, the

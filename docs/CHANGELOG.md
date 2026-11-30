@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.1 (unreleased) - the Wizard's Tower
+## 0.4.1 - 2026-11-30 - the Wizard's Tower
 
 - **A third look for the Departure Point: the Wizard's Tower** (`wizardtower1` to `wizardtower5` in
   the Voyager pack). A medieval stone tower with a study and, in its yard, a star circle ringed by
