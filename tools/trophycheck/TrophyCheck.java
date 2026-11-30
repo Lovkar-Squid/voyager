@@ -219,6 +219,8 @@ public class TrophyCheck {
     private void checkEventLines() {
         final TripStory gate = new TripStory(EndPlace.FAR_ISLES.id(), "Ott", 3, 7, TripStory.LOOK_END_GATE, List.of());
         checkEq("End Gate expedition line", gate.expeditionLine().getString(), "Expedition 3 - End Gate, day 7");
+        final TripStory tower = new TripStory(EndPlace.FAR_ISLES.id(), "Ott", 3, 7, TripStory.LOOK_WIZARD_TOWER, List.of());
+        checkEq("Wizard's Tower expedition line", tower.expeditionLine().getString(), "Expedition 3 - Wizard's Tower, day 7");
         checkEq("brought-by line", gate.broughtBy().getString(), "Brought home by Ott");
         checkEq("no fights", gate.eventLine().getString(), "A quiet crossing");
         checkEq("one shulker", story(EndPlace.FAR_ISLES, fought(SHULKER, 1)).eventLine().getString(), "Fought a shulker");

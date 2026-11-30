@@ -229,8 +229,8 @@ def lang_keys_named():
         keys.update(prefix + i for i in expand[prefix])
     if not mobs:
         fail("TripStory.NAMED_MOBS not found")
-    if len(looks) != 2:
-        fail(f"expected the two looks in TripStory, found {looks}")
+    if sorted(looks) != ["end_gate", "launchpad", "wizard_tower"]:
+        fail(f"expected the three looks in TripStory (launchpad, end_gate, wizard_tower), found {looks}")
     return keys, places
 
 

@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.4.1 (unreleased) - the Wizard's Tower
+
+- **A third look for the Departure Point: the Wizard's Tower** (`wizardtower1` to `wizardtower5` in
+  the Voyager pack). A medieval stone tower with a study and, in its yard, a star circle ringed by
+  rune stones with candles; it grows with every level and upgrades to the next tower like the
+  other looks do.
+- **The shooting star.** At the tower the runes round the circle wake one after another, the
+  Voyager rises over the circle in a spiral of glyphs, vanishes in a burst of sparks and leaves as
+  a shooting star arcing away from the tower. They come home as a falling star that lands in the
+  circle with a ring of sparks, appear above it and float down. Three new sounds go with it
+  ("Rune circle wakes", "A star takes flight", "A star falls home").
+- **Candles that keep watch.** The candles on the rune stones burn while a Voyager of the tower is
+  in the End and go out when they are back; the building puts them right after a restart, an
+  upgrade or a player's hand, and leaves them alone while a builder works there.
+- A Voyager lifted by the show is always set down again: when the show ends, when it cannot end
+  (the server stops, the chunk unloads, the Voyager or the building is gone) and after a restart.
+- Every text names the third look: the trip story on a souvenir ("Expedition 3 - Wizard's Tower,
+  day 7"), the chat and log lines, the building's description and the "can't get to the
+  departure point" line.
+- Tested on the headless dedicated server: the five tower blueprints pasted through Structurize
+  (`towerpaste`), a complete trip from a level-5 tower (`expedition -Mode tower`) and a wounded
+  homecoming through the star circle with permanent death off (`expedition -Mode wounded-tower`),
+  next to the earlier Launchpad and End Gate runs.
+
 ## 0.4.0 - 2026-11-17 - trophies from the End
 
 - **Trophies from the End.** A completed expedition may bring home something to remember it by,
